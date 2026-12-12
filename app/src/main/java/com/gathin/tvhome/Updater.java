@@ -160,7 +160,7 @@ final class Updater {
                 JSONObject release = new JSONObject(new String(
                         get("https://api.github.com/repos/" + repo + "/releases/latest"), "UTF-8"));
                 SharedPreferences.Editor editor = prefs(ctx).edit().putLong(LAST_CHECK, System.currentTimeMillis());
-                String tag = release.optString("tag_name", "");
+                String tag = UpdateCheck.releaseVersion(release.optString("tag_name", ""));
                 JSONObject apk = release.optBoolean("draft") || release.optBoolean("prerelease") ? null : apkAsset(release);
                 if (apk != null && UpdateCheck.isNewer(tag, installedVersion(ctx))) {
                     editor.putString(TAG, tag)

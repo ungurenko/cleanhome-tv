@@ -20,6 +20,12 @@ Ukrainian: «Головний екран», English and others: «Home». The pa
 - Change no TV system setting beyond the ones named in this guide without asking.
 - Stop and ask when the TV shows something this guide does not describe.
 
+## Moving from 4.7 or earlier
+
+The public signing key changed in 4.9. Check the installed version first. For older installs, explain the loss of CleanHome settings, help record them, and confirm the stock launcher is enabled and working before asking the user to approve uninstalling the old CleanHome. Never automatically uninstall. For 4.9 and newer, use the normal in-place update.
+
+Official releases use tags like `tv-4.9` and the permanent release certificate (SHA-256 `dc746c52ad9bb2812f477f28ceb898bf8c08c15354c10a49721e9aa04318aa77`). Never publish a locally debug-signed APK.
+
 ## What you need
 
 - The APK. Take the newest release: `gh release download --repo ungurenko/cleanhome-tv --pattern '*.apk'`.

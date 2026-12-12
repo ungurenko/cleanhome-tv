@@ -11,6 +11,16 @@ import static org.junit.Assert.assertTrue;
 public class UpdateCheckTest {
 
     @Test
+    public void permanentSigningKeyHasItsOwnReleaseSeries() {
+        assertFalse(UpdateCheck.isNewer("tv-4.9", "4.7"));
+        assertFalse(UpdateCheck.isNewer(UpdateCheck.releaseVersion("tv-4.9"), "4.9"));
+        assertTrue(UpdateCheck.isNewer(UpdateCheck.releaseVersion("tv-4.10"), "4.9"));
+        assertEquals("", UpdateCheck.releaseVersion("v4.10"));
+        assertEquals("", UpdateCheck.releaseVersion("tv-4.10-beta"));
+        assertEquals("", UpdateCheck.releaseVersion(null));
+    }
+
+    @Test
     public void aHigherReleaseIsNewer() {
         assertTrue(UpdateCheck.isNewer("v4.8", "4.7"));
         assertTrue(UpdateCheck.isNewer("v4.7.1", "4.7"));

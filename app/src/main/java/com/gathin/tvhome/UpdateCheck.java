@@ -17,6 +17,13 @@ final class UpdateCheck {
         return lastCheckMs <= 0 || nowMs < lastCheckMs || nowMs - lastCheckMs >= INTERVAL_MS;
     }
 
+    /** Tags for the permanent signing key deliberately fail the numeric-only 4.7 parser. */
+    static String releaseVersion(String tag) {
+        if (tag == null || !tag.startsWith("tv-")) return "";
+        String number = tag.substring(3);
+        return number.matches("[0-9]+(\\.[0-9]+)*") ? number : "";
+    }
+
     /** "v4.10" is newer than "4.9"; equal, older or unreadable tags are not newer. */
     static boolean isNewer(String tag, String versionName) {
         int[] release = parse(tag);

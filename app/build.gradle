@@ -23,7 +23,7 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Sideloaded over ADB, never published: sign with the debug key so it installs over a debug build.
+            // Local builds only. Re-sign official TV releases with the permanent key before publication.
             signingConfig signingConfigs.debug
         }
     }
