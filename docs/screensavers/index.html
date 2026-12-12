@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CleanHome · Исходники фонов</title>
+<style>
+@font-face{font-family:Outfit;src:url(../../app/src/main/res/font/outfit.ttf);font-weight:100 900}
+@font-face{font-family:Manrope;src:url(../../app/src/main/res/font/manrope.ttf);font-weight:200 800}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:32px 0;width:min(92%,1200px);background:#091322;color:#f5f8ff;font:500 16px Manrope,sans-serif}
+canvas{display:block;width:100%;margin-bottom:16px;border-radius:16px}
+a{display:block;margin:32px 0 64px;color:#76e8cf}
+a:focus-visible canvas,a:hover canvas{outline:2px solid currentColor}
+</style>
+</head>
+<body>
+<h1>Фоны заставок CleanHome</h1>
+<p>Нажмите на фон, чтобы скачать его в исходном разрешении. Часы, погоду и движение добавляет приложение на телевизоре.</p>
+<script src="drawing.js"></script>
+<script src="bay.js"></script>
+<script src="orbit.js"></script>
+<script src="north.js"></script>
+<script>
+// To regenerate a drawable from the downloaded PNG, run
+// cwebp -q 94 -m 6 -sharp_yuv saver_NAME.png -o app/src/main/res/drawable-nodpi/saver_NAME.webp
+async function render() {
+  await document.fonts.load('300 44px Outfit');
+  for(const [scene,title] of [[bay,'Тихая бухта'],[orbit,'Орбита'],[north,'Тёплый север']]){
+    const link=document.createElement('a');
+    const art=scene();
+    link.download='saver_'+scene.name+'.png';
+    link.href=art.toDataURL();
+    link.append(art,title+' · PNG');
+    document.body.append(link);
+  }
+}
+render();
+</script>
+</body></html>

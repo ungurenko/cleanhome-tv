@@ -106,7 +106,7 @@
     <string name="dock_edit_pick_place">Choose the dock place for this app and press OK. Back to cancel.</string>
     <string name="reorder">Reorder apps</string>
     <string name="tile_move">Move</string>
-    <string name="reorder_hint">OK picks up an app, arrows move it, Back places it. Back again to finish.</string>
+    <string name="reorder_hint">OK to select an app   ·   Back to save</string>
     <string name="reorder_not_saved">Couldn\'t save the new order</string>
     <string name="app_library">App library</string>
     <string name="library_empty">No launchable apps found</string>
@@ -161,7 +161,7 @@
 
     <string name="wallpaper_picker_title">Wallpaper</string>
     <string name="wallpaper_picker_hint">Pick a picture for Home, or keep them rotating</string>
-    <string name="wallpaper_picker_rotation">All pictures, rotating</string>
+    <string name="wallpaper_picker_rotation">Rotate pictures</string>
     <string name="wallpaper_picker_none">No wallpaper</string>
     <string name="wallpaper_picker_photo">Picture %1$d</string>
     <string name="wallpaper_picker_check">✓</string>
@@ -174,7 +174,7 @@
     <string name="settings_section_look">Look</string>
     <string name="settings_section_apps">Apps</string>
     <string name="settings_section_system">System</string>
-    <string name="gesture_hint">↓ — all apps · hold OK — tile menu · ↑ — top bar</string>
+    <string name="gesture_hint">↑  Top bar     ·     Hold OK for app options</string>
 
     <string name="settings_follow_theme_reset">Reset choices</string>
     <string name="settings_follow_theme_current">Theme default</string>
@@ -212,7 +212,7 @@
     <string name="perf_reload">Tile rebuild: %1$d ms</string>
     <string name="perf_wallpaper">Wallpaper decode: %1$d ms</string>
     <!-- Looks screen -->
-    <string name="looks_title">How should Home look?</string>
+    <string name="looks_title">Appearance</string>
     <string name="look_cinema">Cinema</string>
     <string name="look_quiet">Quiet</string>
     <string name="look_everything">Everything at hand</string>
@@ -242,4 +242,7 @@
     <string name="update_allow_install">Allow the launcher to install apps, then press Update again.</string>
     <string name="settings_update_checks">Check for updates</string>
     <string name="settings_update_install">Install version %1$s</string>
+    <string name="wallpaper_unavailable">Cannot open this wallpaper. Choose another.</string>
+    <string name="reset_prompt">Restore the original layout, wallpaper, clock and startup settings?</string>
+    <string name="move_hint">Arrows to move   ·   OK to place</string>
 </resources>

@@ -26,8 +26,7 @@ public class SceneHomeTest {
     }
 
     @Test
-    public void theLastCardGetsTheRestOfTheViewportAfterIt() {
-        // 1920 px wide, 419 px cells: the last cell can reach the left edge only with 1501 px after it.
+    public void freeSpaceAfterTheLastCardIsMeasuredFromTheAnchor() {
         assertEquals(1501, SceneHome.endSpacePx(1920, 419, 0));
         assertEquals(1477, SceneHome.endSpacePx(1920, 419, 24));
     }
@@ -36,6 +35,19 @@ public class SceneHomeTest {
     public void aRowNarrowerThanItsViewportNeedsNoEndSpace() {
         assertEquals(0, SceneHome.endSpacePx(400, 419, 0));
         assertEquals(0, SceneHome.endSpacePx(419, 419, 0));
+    }
+
+    @Test
+    public void aShelfThatFitsStaysPutAtEveryPosition() {
+        for (int i = 0; i < 4; i++) assertEquals(0, SceneHome.shelfDx(i * 200, 0, 800, 200, 4 - i));
+    }
+
+    @Test
+    public void aLongShelfStopsWhenTheLastCellIsVisible() {
+        assertEquals(200, SceneHome.shelfDx(200, 0, 800, 200, 6));
+        assertEquals(200, SceneHome.shelfDx(400, 0, 800, 200, 3));
+        assertEquals(0, SceneHome.shelfDx(600, 0, 800, 200, 1));
+        assertEquals(-200, SceneHome.shelfDx(-200, 0, 800, 200, 5));
     }
 
     @Test

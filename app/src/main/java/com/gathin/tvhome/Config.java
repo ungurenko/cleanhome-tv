@@ -61,6 +61,11 @@ final class Config {
     private static final String THEME_REVISION_NAME = "theme_revision";
     private static final String THEME_SIGNATURE_KEY = "theme_signature";
 
+    /** Process-wide cache: Config is immutable and read by MainActivity, key services, settings and ClockDream. */
+    private static final Object CACHE_LOCK = new Object();
+    private static String cachedKey;
+    private static Config cachedConfig;
+
     final List<String> dockApps;
     /** Grid apps fill the dock slots dock_apps leaves free (config.xml, fill_dock); on by default, false leaves the slots empty. */
     final boolean fillDock;
@@ -452,6 +457,16 @@ final class Config {
 
     static Config load(Context ctx) {
         Resources res = ctx.getResources();
+        SharedPreferences choices = ctx.getSharedPreferences(SETTINGS_NAME, Context.MODE_PRIVATE);
+        File dir = dir(ctx);
+        File file = dir != null ? new File(dir, FILE_NAME) : null;
+        File wallpapersDir = dir != null ? new File(dir, "wallpapers") : null;
+        File singleWallpaper = dir != null ? new File(dir, WALLPAPER_NAME) : null;
+        boolean mounted = Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState());
+        String key = cacheKey(ctx, res, choices, dir, file, wallpapersDir, singleWallpaper, mounted);
+        synchronized (CACHE_LOCK) {
+            if (cachedConfig != null && key.equals(cachedKey)) return cachedConfig;
+        }
         List<String> dock = new ArrayList<>(Arrays.asList(res.getStringArray(R.array.dock_apps)));
         boolean fillDock = res.getBoolean(R.bool.fill_dock);
         List<String> hidden = new ArrayList<>(Arrays.asList(res.getStringArray(R.array.hidden_apps)));
@@ -564,9 +579,6 @@ final class Config {
         String updateRepo = res.getString(R.string.update_repo).trim();
         boolean applied = false;
 
-        File dir = dir(ctx);
-        File file = dir != null ? new File(dir, FILE_NAME) : null;
-        boolean mounted = Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState());
         JSONObject json = readOverlay(ctx, file, mounted);
         if (json != null) {
             applied = true;
@@ -686,7 +698,6 @@ final class Config {
         for (String pkg : topBarApps) if (!hidden.contains(pkg)) hidden.add(pkg);
         // A theme push or reset invalidates choices made on the TV. On first use, remember the
         // current theme without clearing choices from an older launcher version.
-        SharedPreferences choices = ctx.getSharedPreferences(SETTINGS_NAME, Context.MODE_PRIVATE);
         // Unmounted storage looks like a theme reset; compare only once the file is readable.
         if (mounted) syncThemeChoices(choices, dir, file);
         sceneHome = choices.getBoolean(SCENE_HOME_KEY, sceneHome);
@@ -715,7 +726,7 @@ final class Config {
         if (chosenRows >= 0 && chosenRows <= 3) rowsBelow = chosenRows;
         animations = choices.getBoolean("animations", animations);
         advancedEffects = choices.getBoolean("advanced_effects", advancedEffects);
-        File wallpaper = dir != null ? new File(dir, WALLPAPER_NAME) : null;
+        File wallpaper = singleWallpaper;
         if (wallpaper != null && !(wallpaper.isFile() && wallpaper.length() > 0)) wallpaper = null;
         // A theme can also switch the wallpaper off while the file is still there.
         boolean wallpaperEnabled = json == null || bool(json, "wallpaper", true);
@@ -725,20 +736,32 @@ final class Config {
         int dockOpacity = json == null ? 100 : integer(json, "dock_opacity", 100, 30, 100);
         dockOpacity = chosenDockOpacity(choices.getInt(DOCK_OPACITY_KEY, -1), dockOpacity);
         clockFormat = choices.getString(CLOCK_FORMAT_KEY, clockFormat);
+        idleClockMinutes = choices.getInt(SaverActivity.IDLE, idleClockMinutes);
         String wallpaperOrder = json == null ? WallpaperRotation.ORDER_SHUFFLE
                 : string(json, "wallpaper_order", WallpaperRotation.ORDER_SHUFFLE);
         // An unknown order must not silently change how an existing collection rotates.
         if (!WallpaperRotation.validOrder(wallpaperOrder)) wallpaperOrder = WallpaperRotation.ORDER_SHUFFLE;
+        List<File> collection = null;
         List<File> wallpapers = new ArrayList<>();
-        if (rotationMinutes > 0 && dir != null && wallpaperEnabled) {
-            wallpapers.addAll(WallpaperRotation.images(new File(dir, "wallpapers")));
+        if (rotationMinutes > 0 && wallpapersDir != null && wallpaperEnabled) {
+            collection = WallpaperRotation.images(wallpapersDir);
+            wallpapers.addAll(collection);
         }
         if (wallpapers.isEmpty() && wallpaper != null) wallpapers.add(wallpaper);
         // An on-TV wallpaper pick overrides the theme: a filename from the wallpapers/
         // collection, or "none". Unset means the theme decides (off by default).
         String wallpaperChoice = choices.getString(WALLPAPER_CHOICE_KEY, null);
-        List<File> chosen = WallpaperRotation.chosen(dir == null ? Collections.emptyList()
-                : WallpaperRotation.images(new File(dir, "wallpapers")), wallpaper, wallpaperChoice);
+        List<File> chosen = null;
+        if (wallpaperChoice != null) {
+            if (WallpaperRotation.CHOICE_NONE.equals(wallpaperChoice)) {
+                chosen = Collections.emptyList();
+            } else {
+                if (collection == null) {
+                    collection = wallpapersDir == null ? Collections.emptyList() : WallpaperRotation.images(wallpapersDir);
+                }
+                chosen = WallpaperRotation.chosen(collection, wallpaper, wallpaperChoice);
+            }
+        }
         if (chosen != null) {
             wallpapers.clear();
             wallpapers.addAll(chosen);
@@ -750,7 +773,7 @@ final class Config {
         Festival festival = json == null ? Festival.NONE : Festival.parse(festivalName(json),
                 string(json, "festival_until", ""), string(json, "greeting", ""), string(json, "accent_color", ""));
 
-        return new Config(dock, fillDock, hidden, libraryApps, libraryExcludedApps, liveTv, liveTvAction, liveTvInputId, packageMap(launchActions), packageMap(appLabels),
+        Config built = new Config(dock, fillDock, hidden, libraryApps, libraryExcludedApps, liveTv, liveTvAction, liveTvInputId, packageMap(launchActions), packageMap(appLabels),
                 packageMap(appBanners), panelService, panelAction, panelExtra, coocaaSources, inputAction, inputSources, inputUriScheme, Math.max(1, columns),
                 Math.max(0, rowsBelow), animations, advancedEffects, shamsi, greetingName, moduleCards, reducedMotion, bootToLiveTv,
                 openOnStartChoice, dockTitle, dockRow, topMenu, launcherSettingsButton, reorderButton, showNetworkPill, showInputsPill,
@@ -768,6 +791,28 @@ final class Config {
                 settingsKeyClearTask, sceneHome,
                 Updater.validRepo(updateRepo) && Updater.RELEASE_PACKAGE.equals(ctx.getPackageName()) ? updateRepo : "",
                 choices.getBoolean(UPDATE_CHECKS_KEY, true));
+        // Recompute key after syncThemeChoices may have updated THEME_SIGNATURE_KEY.
+        String finalKey = cacheKey(ctx, res, choices, dir, file, wallpapersDir, singleWallpaper, mounted);
+        synchronized (CACHE_LOCK) {
+            cachedKey = finalKey;
+            cachedConfig = built;
+        }
+        return built;
+    }
+
+    private static String cacheKey(Context ctx, Resources res, SharedPreferences choices, File dir, File file,
+                                   File wallpapersDir, File singleWallpaper, boolean mounted) {
+        File overlay = mounted ? file : new File(ctx.getFilesDir(), FILE_NAME);
+        File revision = dir != null ? new File(dir, THEME_REVISION_NAME) : null;
+        long wpDirMod = wallpapersDir != null && wallpapersDir.isDirectory() ? wallpapersDir.lastModified() : -1L;
+        return (mounted ? '1' : '0')
+                + "|" + choices.getLong(SETTINGS_REVISION_KEY, 0)
+                + "|" + choices.getString(THEME_SIGNATURE_KEY, "")
+                + "|" + fileStamp(overlay)
+                + "|" + fileStamp(revision)
+                + "|" + fileStamp(singleWallpaper)
+                + "|" + wpDirMod
+                + "|" + res.getConfiguration().getLocales().toLanguageTags();
     }
 
     /**
@@ -851,13 +896,14 @@ final class Config {
         if (!mounted) return read(copy);
         JSONObject json = read(file);
         if (json == null) {
-            copy.delete();
-        } else {
+            if (copy.exists()) copy.delete();
+        } else if (file != null && (!copy.isFile() || copy.lastModified() != file.lastModified())) {
             try (FileOutputStream out = new FileOutputStream(copy)) {
                 out.write(json.toString().getBytes(StandardCharsets.UTF_8));
             } catch (IOException e) {
                 Log.w(TAG, "could not keep a copy of " + file + ": " + e.getMessage());
             }
+            copy.setLastModified(file.lastModified());
         }
         return json;
     }

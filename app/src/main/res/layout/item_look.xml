@@ -10,8 +10,7 @@
     android:orientation="vertical"
     android:padding="8dp">
 
-    <view
-        class="com.gathin.tvhome.LooksActivity$Screen"
+    <com.gathin.tvhome.HomePreview
         android:id="@+id/lookScreen"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
@@ -22,8 +21,8 @@
         android:layout_marginTop="12dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
         android:paddingBottom="4dp">
 
         <TextView
@@ -33,15 +32,16 @@
             android:layout_weight="1"
             android:singleLine="true"
             android:textColor="#FFF2F6FA"
-            android:textSize="18sp" />
+            android:textSize="19sp"
+            android:fontFamily="@string/font_medium" />
 
         <TextView
             android:id="@+id/lookCheck"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
             android:background="@drawable/looks_check_bg"
             android:gravity="center"
-            android:text="✓"
+            android:text="@string/wallpaper_picker_check"
             android:textColor="#FF0C1117"
             android:textSize="15sp"
             android:textStyle="bold" />

@@ -15,8 +15,8 @@ import android.view.View;
 import androidx.annotation.Nullable;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.Calendar;
 
 /**
  * A full-screen gradient that follows the clock: night blues, a warm horizon at sunset, a soft
@@ -43,7 +43,14 @@ public class SkyView extends View {
     private int intensity;
     private int lastMinute = -1;
     private Bitmap texture;
+    private Canvas textureCanvas;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private BitmapDrawable drawable;
+    private boolean coordsLoaded;
+    private boolean hasCoords;
+    private double lat, lon;
+    private LocalDate sunDay;
+    private int[] cachedSun;
 
     public SkyView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
@@ -66,40 +73,53 @@ public class SkyView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (intensity > 0) render(true);
+        // Skip re-rendering if setIntensity() already rendered the current minute.
+        if (intensity > 0) render(false);
     }
 
     /** Today's sunrise and sunset at the configured place, or null without one (fixed reference day). */
     @Nullable
-    private int[] sunTimes() {
-        String lat = getContext().getString(R.string.latitude);
-        String lon = getContext().getString(R.string.longitude);
-        if (lat.isEmpty() || lon.isEmpty()) return null;
-        try {
-            return Sun.riseAndSet(LocalDate.now(), Double.parseDouble(lat), Double.parseDouble(lon),
-                    ZoneId.systemDefault());
-        } catch (NumberFormatException e) {
-            return null;
+    private int[] sunTimes(LocalDate today) {
+        if (!coordsLoaded) {
+            coordsLoaded = true;
+            String latStr = getContext().getString(R.string.latitude);
+            String lonStr = getContext().getString(R.string.longitude);
+            if (!latStr.isEmpty() && !lonStr.isEmpty()) {
+                try {
+                    lat = Double.parseDouble(latStr);
+                    lon = Double.parseDouble(lonStr);
+                    hasCoords = true;
+                } catch (NumberFormatException ignored) {
+                    hasCoords = false;
+                }
+            }
         }
+        if (!hasCoords) return null;
+        if (!today.equals(sunDay)) {
+            sunDay = today;
+            cachedSun = Sun.riseAndSet(today, lat, lon, ZoneId.systemDefault());
+        }
+        return cachedSun;
     }
 
     private void render(boolean force) {
-        Calendar now = Calendar.getInstance();
-        int minute = Sky.minuteOfDay(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE));
+        LocalDateTime now = LocalDateTime.now();
+        int minute = Sky.minuteOfDay(now.getHour(), now.getMinute());
         if (!force && minute == lastMinute) return;
         lastMinute = minute;
 
-        int[] sun = sunTimes();
+        int[] sun = sunTimes(now.toLocalDate());
         Sky.Palette sky = sun == null ? Sky.at(minute) : Sky.at(minute, sun[0], sun[1]);
-        if (texture == null) texture = Bitmap.createBitmap(TEX_W, TEX_H, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(texture);
-        canvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR);
+        if (texture == null) {
+            texture = Bitmap.createBitmap(TEX_W, TEX_H, Bitmap.Config.ARGB_8888);
+            textureCanvas = new Canvas(texture);
+        }
+        textureCanvas.drawColor(0, android.graphics.PorterDuff.Mode.CLEAR);
 
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setShader(new LinearGradient(0f, 0f, 0f, TEX_H,
                 new int[]{sky.top, sky.mid, sky.bottom},
                 new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
-        canvas.drawRect(0f, 0f, TEX_W, TEX_H, paint);
+        textureCanvas.drawRect(0f, 0f, TEX_W, TEX_H, paint);
 
         if (sky.sun > 0) {
             // A warm core low on the horizon, where the sun (or its afterglow) sits.
@@ -108,7 +128,7 @@ public class SkyView extends View {
                     sky.sunX * TEX_W, TEX_H * 0.80f, TEX_W * 0.55f,
                     new int[]{(sky.sun << 24) | (warm & 0x00FFFFFF), warm & 0x00FFFFFF},
                     new float[]{0f, 1f}, Shader.TileMode.CLAMP));
-            canvas.drawRect(0f, 0f, TEX_W, TEX_H, paint);
+            textureCanvas.drawRect(0f, 0f, TEX_W, TEX_H, paint);
         }
 
         if (drawable == null) {

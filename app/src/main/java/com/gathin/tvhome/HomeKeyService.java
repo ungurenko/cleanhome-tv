@@ -18,6 +18,7 @@ import android.os.UserManager;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.provider.Settings;
+import android.util.SparseArray;
 import android.view.KeyEvent;
 import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityEvent;
@@ -60,11 +61,14 @@ public class HomeKeyService extends AccessibilityService {
     private boolean settingsClearTask;
     /** consume_volume_keys: Volume Up/Down go to VolumeKeys instead of on to the firmware. */
     private boolean consumeVolumeKeys;
+    private static final SparseArray<String> EMPTY = new SparseArray<>(0);
     /** app_keys, the same maps InputKeyService reads, for setups that run only this service. */
-    private Map<Integer, String> appKeys = Collections.emptyMap();
-    private Map<Integer, String> appScancodes = Collections.emptyMap();
-    private Map<Integer, String> holdAppKeys = Collections.emptyMap();
-    private Map<Integer, String> holdAppScancodes = Collections.emptyMap();
+    private SparseArray<String> appKeys = EMPTY;
+    private SparseArray<String> appScancodes = EMPTY;
+    private SparseArray<String> holdAppKeys = EMPTY;
+    private SparseArray<String> holdAppScancodes = EMPTY;
+    private boolean hasScancodes;
+    private boolean hasKeycodes;
 
     /** Waits for the user to unlock when Android binds this service at boot; null once the config is read. */
     private BroadcastReceiver unlockReceiver;
@@ -78,8 +82,8 @@ public class HomeKeyService extends AccessibilityService {
     /** home_long_press_home: this service takes every Home press, held ones included. */
     private boolean homeLongPressHome;
     /** app_keys "front:" entries, and the package of the activity in front, from window changes while there are any. */
-    private Map<Integer, String> frontAppKeys = Collections.emptyMap();
-    private Map<Integer, String> frontAppScancodes = Collections.emptyMap();
+    private SparseArray<String> frontAppKeys = EMPTY;
+    private SparseArray<String> frontAppScancodes = EMPTY;
     private String frontPackage = "";
     /** power_on_home_always: Home at every power-on, not only over Live TV. */
     private boolean powerOnAlways;
@@ -194,13 +198,13 @@ public class HomeKeyService extends AccessibilityService {
         settingsPanel = config.settingsKeyPanel;
         settingsClearTask = config.settingsKeyClearTask;
         consumeVolumeKeys = config.consumeVolumeKeys;
-        appKeys = RemoteKeys.parseAppKeys(config.appKeys);
-        appScancodes = RemoteKeys.parseAppScancodes(config.appKeys);
+        appKeys = toSparse(RemoteKeys.parseAppKeys(config.appKeys));
+        appScancodes = toSparse(RemoteKeys.parseAppScancodes(config.appKeys));
         RemoteKeys.applyKeyFilter(this, config.keyFilter);
         homeLongPressHome = config.homeLongPressHome;
-        frontAppKeys = RemoteKeys.parseFrontAppKeys(config.appKeys);
-        frontAppScancodes = RemoteKeys.parseFrontAppScancodes(config.appKeys);
-        boolean watchFront = !frontAppKeys.isEmpty() || !frontAppScancodes.isEmpty();
+        frontAppKeys = toSparse(RemoteKeys.parseFrontAppKeys(config.appKeys));
+        frontAppScancodes = toSparse(RemoteKeys.parseFrontAppScancodes(config.appKeys));
+        boolean watchFront = frontAppKeys.size() > 0 || frontAppScancodes.size() > 0;
         stockHome.clear();
         stockHomePackage = config.stockHomeRedirect;
         if (!config.stockHomeRedirect.isEmpty()) {
@@ -231,8 +235,10 @@ public class HomeKeyService extends AccessibilityService {
         }
         if (!stockHome.isEmpty() || !powerOnLiveTv.isEmpty()) probeAtBoot();
         armStandbyExit();
-        holdAppKeys = RemoteKeys.parseHoldAppKeys(config.appKeys);
-        holdAppScancodes = RemoteKeys.parseHoldAppScancodes(config.appKeys);
+        holdAppKeys = toSparse(RemoteKeys.parseHoldAppKeys(config.appKeys));
+        holdAppScancodes = toSparse(RemoteKeys.parseHoldAppScancodes(config.appKeys));
+        hasScancodes = appScancodes.size() > 0 || holdAppScancodes.size() > 0 || frontAppScancodes.size() > 0;
+        hasKeycodes = appKeys.size() > 0 || holdAppKeys.size() > 0 || frontAppKeys.size() > 0;
         // gamepad_passthrough, off by default. Only with key_filter on: off, the service never filters keys.
         if (config.gamepadPassthrough && config.keyFilter && gamepads == null) {
             gamepads = new GamepadPassthrough(this);
@@ -240,10 +246,17 @@ public class HomeKeyService extends AccessibilityService {
         }
     }
 
+    private static SparseArray<String> toSparse(Map<Integer, String> map) {
+        if (map == null || map.isEmpty()) return EMPTY;
+        SparseArray<String> out = new SparseArray<>(map.size());
+        for (Map.Entry<Integer, String> e : map.entrySet()) out.put(e.getKey(), e.getValue());
+        return out;
+    }
+
     /** A tap's target: the "front:" entry while the button's own app is already in front, else the usual one. */
-    private String inFront(Map<Integer, String> keys, Map<Integer, String> front, int code) {
+    private String inFront(SparseArray<String> keys, SparseArray<String> front, int code) {
         String target = keys.get(code);
-        String alt = front.get(code);
+        String alt = front.size() > 0 ? front.get(code) : null;
         return alt != null && RemoteKeys.inFront(target, frontPackage) ? alt : target;
     }
 
@@ -263,7 +276,7 @@ public class HomeKeyService extends AccessibilityService {
         }
         if (consumeVolumeKeys && VolumeKeys.handle(this, event)) return true;
         // A scancode entry is more specific than any keycode, so it goes first.
-        if (RemoteKeys.handle(this, event, inFront(appScancodes, frontAppScancodes, event.getScanCode()),
+        if (hasScancodes && RemoteKeys.handle(this, event, inFront(appScancodes, frontAppScancodes, event.getScanCode()),
                 holdAppScancodes.get(event.getScanCode()))) return true;
         // The stock launcher handled the remote's Settings button; with it disabled the button does nothing.
         if (isSettingsKey(event)) {
@@ -281,7 +294,7 @@ public class HomeKeyService extends AccessibilityService {
             }
             return true;
         }
-        if (RemoteKeys.handle(this, event, inFront(appKeys, frontAppKeys, event.getKeyCode()),
+        if (hasKeycodes && RemoteKeys.handle(this, event, inFront(appKeys, frontAppKeys, event.getKeyCode()),
                 holdAppKeys.get(event.getKeyCode()))) return true;
         // home_long_press_home: Android never sees the Home key, so a held press cannot turn into ALL_APPS.
         if (homeLongPressHome && event.getKeyCode() == KeyEvent.KEYCODE_HOME) {
@@ -309,7 +322,7 @@ public class HomeKeyService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         // app_keys "front:" entries: only activities count, so a toast or the volume bar doesn't change the app in front.
-        if ((!frontAppKeys.isEmpty() || !frontAppScancodes.isEmpty())
+        if ((frontAppKeys.size() > 0 || frontAppScancodes.size() > 0)
                 && event.getPackageName() != null && event.getClassName() != null) {
             try {
                 ComponentName window = new ComponentName(event.getPackageName().toString(), event.getClassName().toString());

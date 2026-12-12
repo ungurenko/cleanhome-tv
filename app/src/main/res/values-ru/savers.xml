@@ -1,0 +1,37 @@
+<resources>
+    <string name="savers">Заставки</string>
+    <string name="saver_bay">Тихая бухта</string>
+    <string name="saver_orbit">Орбита</string>
+    <string name="saver_north">Тёплый север</string>
+    <string name="saver_original">%1$sОбычные часы</string>
+    <string name="saver_preview">Смотреть</string>
+    <string name="saver_idle_off">На главном · выкл.</string>
+    <string name="saver_idle">Через %1$d мин</string>
+    <string name="saver_info">Заставка включается при бездействии на главном экране. Любая кнопка вернёт вас назад.</string>
+    <string name="saver_weather">Погода · %1$s</string>
+    <string name="weather_off">выкл.</string>
+    <string name="weather_title">Погода на заставках</string>
+    <string name="weather_locate">Определить город</string>
+    <string name="weather_here">Моя локация</string>
+    <string name="weather_search">Найти</string>
+    <string name="weather_enter">Название города</string>
+    <string name="weather_remove">Отключить и забыть место</string>
+    <string name="weather_notice">Для поиска отправим название города в Open-Meteo, для погоды — округлённые координаты. Геолокацию запросим один раз.</string>
+    <string name="weather_provider">Данные Open-Meteo · Обновляем раз в 30 минут</string>
+    <string name="weather_searching">Ищем города…</string>
+    <string name="weather_locating">Определяем примерное местоположение…</string>
+    <string name="weather_no_location">Место определить не удалось. Введите город вручную.</string>
+    <string name="weather_missing">Город не найден. Проверьте название.</string>
+    <string name="weather_loading">Получаем погоду…</string>
+    <string name="weather_error">Погода недоступна. Проверьте интернет и повторите попытку.</string>
+    <string name="weather_short">Введите хотя бы две буквы.</string>
+    <string name="weather_clear">Ясно</string>
+    <string name="weather_part">Малооблачно</string>
+    <string name="weather_cloud">Облачно</string>
+    <string name="weather_fog">Туман</string>
+    <string name="weather_rain">Дождь</string>
+    <string name="weather_snow">Снег</string>
+    <string name="weather_thunder">Гроза</string>
+    <string name="saver_hearth">До полуночи</string>
+    <string name="saver_hearth_info">В этой заставке часы и погода скрыты. Любая кнопка вернёт вас назад.</string>
+</resources>

@@ -9,26 +9,18 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.text.format.DateFormat;
-import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Remote-friendly settings owned by the launcher. Cards per setting, segment pills for small choices,
@@ -41,8 +33,6 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     static final String EXTRA_REORDER = "com.gathin.tvhome.extra.REORDER_FROM_SETTINGS";
-    static final int[] PREVIEW_COLORS = {
-            0xFFFFB04A, 0xFFFF5C5C, 0xFF4B8DFF, 0xFFA78BFA, 0xFF38E0C4};
     private SharedPreferences choices;
     private final TextView[] columnChoices = new TextView[4];
     private final TextView[] rowChoices = new TextView[4];
@@ -60,13 +50,10 @@ public final class LauncherSettingsActivity extends Activity {
     /** Preview caches: decoding the wallpaper again on every key press was the only real cost of this screen. */
     private File previewFile;
     private Bitmap previewBitmap;
-    private LinearLayout previewStack;
-    private LinearLayout previewDock;
-    private int previewColumns = -1;
-    private int previewRows = -1;
+    private boolean scene;
     private int columns;
     private int rowsBelowDock;
-    private int dockOpacity;
+    private int dockOpacity, wallpaperDim;
     private String clockFormat;
     private boolean animations;
     private boolean advancedEffects;
@@ -90,6 +77,7 @@ public final class LauncherSettingsActivity extends Activity {
         columns = config.columns;
         rowsBelowDock = config.rowsBelowDock;
         dockOpacity = config.dockOpacity;
+        wallpaperDim = config.wallpaperDim;
         clockFormat = config.clockFormat;
         animations = config.animations;
         advancedEffects = config.animations && config.advancedEffects;
@@ -118,8 +106,7 @@ public final class LauncherSettingsActivity extends Activity {
                 refresh();
             });
         }
-        // The scene home has no dock band (Config.load), so its opacity would change nothing there.
-        if (config.sceneHome) ((View) findViewById(R.id.dock100).getParent().getParent()).setVisibility(View.GONE);
+        scene = config.sceneHome;
         int[] dockIds = {R.id.dock100, R.id.dock70, R.id.dock50, R.id.dock30};
         for (int i = 0; i < dockIds.length; i++) {
             final int value = DOCK_OPACITIES[i];
@@ -156,6 +143,7 @@ public final class LauncherSettingsActivity extends Activity {
         }
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
         wallpaperThumb = findViewById(R.id.wallpaperThumb);
+        wallpaperThumb.setClipToOutline(true);
         findViewById(R.id.wallpaperRow).setOnClickListener(v ->
                 open(new Intent(this, WallpaperPickerActivity.class)));
         animationsChoice = findViewById(R.id.animationsChoice);
@@ -189,19 +177,12 @@ public final class LauncherSettingsActivity extends Activity {
         followThemeValue = findViewById(R.id.followThemeValue);
         findViewById(R.id.followThemeRow).setOnClickListener(v -> {
             if (!hasOnTvChoices()) return;
-            choices.edit().remove("columns").remove(Config.ROWS_BELOW_DOCK_KEY).remove("animations")
-                    .remove("advanced_effects").remove(Config.WALLPAPER_CHOICE_KEY)
-                    .remove(Config.DOCK_OPACITY_KEY).remove(Config.CLOCK_FORMAT_KEY).remove(OpenOnStart.KEY)
-                    .remove(Config.SCENE_HOME_KEY).commit();
-            Config current = Config.load(this);
-            columns = current.columns;
-            rowsBelowDock = current.rowsBelowDock;
-            dockOpacity = current.dockOpacity;
-            clockFormat = current.clockFormat;
-            animations = current.animations;
-            advancedEffects = current.animations && current.advancedEffects;
-            changed();
-            refresh();
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.settings_follow_theme_reset)
+                    .setMessage(R.string.reset_prompt)
+                    .setPositiveButton(R.string.settings_follow_theme_reset, (dialog, which) -> resetTheme())
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show().getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
         });
         findViewById(R.id.reorderRow).setOnClickListener(v -> {
             setResult(RESULT_OK, new Intent().putExtra(EXTRA_REORDER, true));
@@ -226,8 +207,25 @@ public final class LauncherSettingsActivity extends Activity {
         });
         findViewById(R.id.updateInstallRow).setOnClickListener(v -> installUpdate());
         refresh();
-        if (config.launcherSettingsButton) reorderRow.requestFocus();
-        else columnChoices[Math.max(0, Math.min(columns - 4, 3))].requestFocus();
+        columnChoices[Math.max(0, Math.min(columns - 4, 3))].requestFocus();
+    }
+
+    private void resetTheme() {
+        choices.edit().remove("columns").remove(Config.ROWS_BELOW_DOCK_KEY).remove("animations")
+                .remove("advanced_effects").remove(Config.WALLPAPER_CHOICE_KEY)
+                .remove(Config.DOCK_OPACITY_KEY).remove(Config.CLOCK_FORMAT_KEY).remove(OpenOnStart.KEY)
+                .remove(Config.SCENE_HOME_KEY).apply();
+        Config current = Config.load(this);
+        scene = current.sceneHome;
+        columns = current.columns;
+        rowsBelowDock = current.rowsBelowDock;
+        dockOpacity = current.dockOpacity;
+        clockFormat = current.clockFormat;
+        animations = current.animations;
+        advancedEffects = current.animations && current.advancedEffects;
+        changed();
+        refresh();
+        columnChoices[columns - 4].requestFocus();
     }
 
     /** The same download, check and system installer as Home's update prompt, started from here. */
@@ -340,7 +338,10 @@ public final class LauncherSettingsActivity extends Activity {
         animationsChoice.setSelected(animations);
         advancedChoice.setText(advancedEffects ? R.string.on : R.string.off);
         advancedChoice.setSelected(advancedEffects);
+        findViewById(R.id.rowCount).setVisibility(scene ? View.GONE : View.VISIBLE);
+        findViewById(R.id.dockOpacity).setVisibility(scene ? View.GONE : View.VISIBLE);
         advancedRow.setEnabled(animations);
+        advancedRow.setFocusable(animations);
         advancedRow.setAlpha(animations ? 1f : 0.55f);
         wallpaperChoice.setText(wallpaperState(this, choices));
         boolean needsLocation = getPackageManager().checkPermission(
@@ -358,6 +359,7 @@ public final class LauncherSettingsActivity extends Activity {
         boolean onTvChoices = hasOnTvChoices();
         followThemeValue.setText(onTvChoices
                 ? R.string.settings_follow_theme_reset : R.string.settings_follow_theme_current);
+        findViewById(R.id.followThemeRow).setFocusable(onTvChoices);
         findViewById(R.id.followThemeRow).setAlpha(onTvChoices ? 1f : 0.6f);
         refreshPreview();
     }
@@ -375,17 +377,14 @@ public final class LauncherSettingsActivity extends Activity {
                 : ctx.getString(R.string.wallpaper_state_picture, index, images.size());
     }
 
-    /** The picture Home shows now: the chosen file, or the first one while they rotate. */
-    static File currentWallpaperFile(android.content.Context ctx, SharedPreferences choices) {
+    /** Presets that enable rotation show the current frame, even when Home is temporarily plain. */
+    static File rotationImage(android.content.Context ctx) {
         File dir = Config.dir(ctx);
         if (dir == null) return null;
         List<File> images = WallpaperRotation.images(new File(dir, "wallpapers"));
-        String current = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
-        if (current != null && !"none".equals(current)) {
-            for (File file : images) {
-                if (file.getName().equals(current)) return file;
-            }
-        }
+        String shown = ctx.getSharedPreferences("wallpaper_rotation", MODE_PRIVATE).getString("image", "");
+        File current = WallpaperRotation.find(images, shown);
+        if (current != null) return current;
         if (!images.isEmpty()) return images.get(0);
         File single = new File(dir, Config.WALLPAPER_NAME);
         return single.isFile() ? single : null;
@@ -397,6 +396,7 @@ public final class LauncherSettingsActivity extends Activity {
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
             BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
+            if (!WallpaperSize.accepted(bounds.outWidth, bounds.outHeight)) return null;
             int sample = 1;
             while (bounds.outWidth / (sample * 2) >= targetWidth) sample *= 2;
             BitmapFactory.Options options = new BitmapFactory.Options();
@@ -407,107 +407,25 @@ public final class LauncherSettingsActivity extends Activity {
         }
     }
 
-    /** The miniature Home: wallpaper, the dock with its panel opacity, and the grid rows under it. */
     private void refreshPreview() {
-        File file = currentWallpaperFile(this, choices);
-        boolean changed = file == null ? previewFile != null : !file.equals(previewFile);
-        if (changed || previewBitmap == null) {
+        String choice = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
+        File file = null;
+        if (!WallpaperRotation.CHOICE_NONE.equals(choice)) {
+            if (choice != null) {
+                File dir = Config.dir(this);
+                if (dir != null) file = WallpaperRotation.find(
+                        WallpaperRotation.images(new File(dir, "wallpapers")), choice);
+            }
+            if (file == null) file = rotationImage(this);
+        }
+        if (!java.util.Objects.equals(file, previewFile)) {
             previewFile = file;
             previewBitmap = decode(file, 640);
-            wallpaperThumb.setImageBitmap(decode(file, 96));
-            ImageView wallpaper = findViewById(R.id.previewWallpaper);
-            if (previewBitmap != null) wallpaper.setImageBitmap(previewBitmap);
-            else wallpaper.setImageDrawable(null);
+            wallpaperThumb.setImageBitmap(previewBitmap);
         }
-        FrameLayout screen = findViewById(R.id.previewScreen);
-        if (previewStack == null || previewColumns != columns || previewRows != rowsBelowDock) {
-            buildPreview(screen);
-        } else {
-            previewDock.setAlpha(0.35f + 0.65f * dockOpacity / 100f);
-        }
-    }
-
-    /** Builds the miniature once per layout shape; column and row changes rebuild it, opacity does not. */
-    private void buildPreview(FrameLayout screen) {
-        screen.removeAllViews();
-        float d = getResources().getDisplayMetrics().density;
-        previewColumns = columns;
-        previewRows = rowsBelowDock;
-
-        TextView clock = new TextView(this);
-        clock.setText(DateFormat.getTimeFormat(this).format(new Date()));
-        clock.setTextSize(22);
-        clock.setTextColor(0xFFF4F8FB);
-        FrameLayout.LayoutParams clockParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clockParams.gravity = Gravity.TOP | Gravity.START;
-        clockParams.leftMargin = (int) (14 * d);
-        clockParams.topMargin = (int) (12 * d);
-        screen.addView(clock, clockParams);
-
-        TextView date = new TextView(this);
-        date.setText(new SimpleDateFormat("d MMMM", Locale.getDefault()).format(new Date()));
-        date.setTextSize(9);
-        date.setTextColor(0xB3FFFFFF);
-        FrameLayout.LayoutParams dateParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        dateParams.gravity = Gravity.TOP | Gravity.START;
-        dateParams.leftMargin = (int) (14 * d);
-        dateParams.topMargin = (int) (40 * d);
-        screen.addView(date, dateParams);
-
-        previewStack = new LinearLayout(this);
-        previewStack.setOrientation(LinearLayout.VERTICAL);
-        FrameLayout.LayoutParams stackParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        stackParams.gravity = Gravity.BOTTOM;
-        stackParams.leftMargin = (int) (10 * d);
-        stackParams.rightMargin = (int) (10 * d);
-        stackParams.bottomMargin = (int) (10 * d);
-        screen.addView(previewStack, stackParams);
-
-        for (int row = 0; row < rowsBelowDock; row++) {
-            LinearLayout rowView = previewRow(d, 16);
-            rowView.setLayoutParams(new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            previewStack.addView(rowView);
-        }
-
-        previewDock = new LinearLayout(this);
-        previewDock.setOrientation(LinearLayout.HORIZONTAL);
-        GradientDrawable dockBg = new GradientDrawable();
-        dockBg.setColor(0x33FFFFFF);
-        dockBg.setCornerRadius(9 * d);
-        previewDock.setBackground(dockBg);
-        int pad = (int) (6 * d);
-        previewDock.setPadding(pad, pad, pad, pad);
-        previewDock.setAlpha(0.35f + 0.65f * dockOpacity / 100f);
-        for (int i = 0; i < columns; i++) {
-            previewDock.addView(previewTile(d, PREVIEW_COLORS[i % PREVIEW_COLORS.length], 20, 6));
-        }
-        previewDock.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        previewStack.addView(previewDock);
-    }
-
-    private LinearLayout previewRow(float d, int heightDp) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        for (int i = 0; i < columns; i++) row.addView(previewTile(d, 0x26FFFFFF, heightDp, 4));
-        return row;
-    }
-
-    private View previewTile(float d, int color, int heightDp, int radiusDp) {
-        View tile = new View(this);
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(color);
-        background.setCornerRadius(radiusDp * d);
-        tile.setBackground(background);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, (int) (heightDp * d), 1f);
-        int margin = (int) (3 * d);
-        params.setMargins(margin, margin, margin, margin);
-        tile.setLayoutParams(params);
-        return tile;
+        wallpaperThumb.setVisibility(previewBitmap == null ? View.GONE : View.VISIBLE);
+        HomePreview preview = findViewById(R.id.previewScreen);
+        preview.bind(getIntent(), previewBitmap, wallpaperDim, scene, columns, rowsBelowDock, dockOpacity, clockFormat);
     }
 
     @Override

@@ -3,5 +3,5 @@
      to read on the white focused background at 10sp; unfocused a dim white on the dark glass. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true" android:color="#E6111111" />
-    <item android:color="#73FFFFFF" />
+    <item android:color="@color/secondary" />
 </selector>

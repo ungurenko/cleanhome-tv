@@ -2,6 +2,7 @@ package com.gathin.tvhome;
 
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -26,8 +27,10 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private final boolean lightGlass;
     /** Padding all round the tiles equal to the gap between them (config.xml dock_even_padding). */
     private final boolean evenPadding;
-    /** The band's top and bottom the glass gradient was made for; it is remade when they move. */
+    /** The band's top and bottom the glass gradient was made for; its matrix updates when they move. */
     private float shaderTop = Float.NaN, shaderBottom = Float.NaN;
+    private final LinearGradient lightGlassShader;
+    private final Matrix shaderMatrix;
     /** Draw the band and its edge (config.xml dock_band); false leaves the tiles floating on the wallpaper. */
     private final boolean bandVisible;
     /** single_row: the tiles after the dock share its row, so they take the same offsets to stay level with it. */
@@ -55,10 +58,18 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         this.lightGlass = lightGlass;
         this.evenPadding = evenPadding;
         this.bandVisible = bandVisible;
-        band.setColor(translucent ? 0x8C121014 : (Math.round(opacity * 2.55f) << 24) | 0x141416);
+        band.setColor(translucent ? 0x9E0B1628 : (Math.round(opacity * 2.55f) << 24) | 0x0C192C);
+        if (lightGlass) {
+            lightGlassShader = new LinearGradient(0f, 0f, 0f, 1f, 0x24FFFFFF, 0x0DFFFFFF, Shader.TileMode.CLAMP);
+            shaderMatrix = new Matrix();
+            band.setShader(lightGlassShader);
+        } else {
+            lightGlassShader = null;
+            shaderMatrix = null;
+        }
         edge.setStyle(Paint.Style.STROKE);
         edge.setStrokeWidth(density);
-        edge.setColor(lightGlass ? 0x38FFFFFF : translucent ? 0x26FFFFFF : 0x1FFFFFFF);
+        edge.setColor(lightGlass ? 0x38FFFFFF : translucent ? 0x42FFFFFF : 0x30FFFFFF);
     }
 
     /** Concentric corners: the band's radius is the tiles' radius plus the band's padding around them. */
@@ -139,10 +150,11 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             rect.right = Math.min(rect.right, parent.getWidth() - density);
         }
         rect.bottom += namesRoom;
-        if (lightGlass && (rect.top != shaderTop || rect.bottom != shaderBottom)) {
-            // The pills' glass (pill_bg: white, 18% fading to 8%), a little fainter over this much larger area.
-            band.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, 0x24FFFFFF, 0x0DFFFFFF,
-                    Shader.TileMode.CLAMP));
+        if (lightGlassShader != null && (rect.top != shaderTop || rect.bottom != shaderBottom)) {
+            // The pills' glass (pill_bg: white, 18% fading to 8%), scaled and positioned without allocating per frame.
+            shaderMatrix.setScale(1f, Math.max(1f, rect.height()));
+            shaderMatrix.postTranslate(0f, rect.top);
+            lightGlassShader.setLocalMatrix(shaderMatrix);
             shaderTop = rect.top;
             shaderBottom = rect.bottom;
         }

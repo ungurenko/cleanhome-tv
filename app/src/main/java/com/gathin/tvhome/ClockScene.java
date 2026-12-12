@@ -15,6 +15,8 @@ import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.widget.ImageView;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import java.io.File;
 import java.time.LocalDateTime;
@@ -38,11 +40,15 @@ final class ClockScene {
     private static final int GLOW_STEPS = 16;
     private static final long GLOW_STEP_MS = 500L;
     /** Deep, low-brightness glow colours; the glow is drawn at partial alpha on black. */
-    private static final int[] PALETTE = {0xFF2B5CFF, 0xFF00A39A, 0xFF8A3FFC, 0xFFE0661B, 0xFFD6336C};
+    private static final int[] PALETTE = {0xFF305BAF, 0xFF048778, 0xFF604B9C, 0xFF286990, 0xFF303E81};
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
     private final View content;
+    private final TextView weather;
+    private ArtClock art;
+    private HearthScene hearth;
+    private boolean running;
     private final ClockRefresh clockRefresh;
     private final ImageView ambient;
     private final GradientDrawable glow;
@@ -69,9 +75,12 @@ final class ClockScene {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            moveClock();
-            shiftGlow();
-            advanceWallpaper();
+            refreshWeather();
+            if (art == null) {
+                moveClock();
+                shiftGlow();
+                advanceWallpaper();
+            }
             handler.postDelayed(this, MOVE_MS);
         }
     };
@@ -79,6 +88,7 @@ final class ClockScene {
     /** root is the inflated dream_clock layout. */
     ClockScene(View root) {
         content = root.findViewById(R.id.dreamContent);
+        weather = root.findViewById(R.id.dreamWeather);
         clockRefresh = new ClockRefresh(content);
         ambient = root.findViewById(R.id.dreamAmbient);
         glow = new GradientDrawable();
@@ -90,19 +100,52 @@ final class ClockScene {
         setGlow(PALETTE[colorIndex]);
     }
 
+    private void refreshWeather() {
+        Context context = content.getContext();
+        if (!Weather.enabled(context)) return;
+        displayWeather(Weather.current(context));
+        Weather.update(context, () -> {
+            if (running) displayWeather(Weather.current(context));
+        });
+    }
+
+    private void displayWeather(String report) {
+        if (art != null) art.setWeather(report);
+        else {
+            weather.setText(report);
+            weather.setVisibility(report.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+    }
+
     void start() {
+        if (hearth != null) {
+            hearth.start();
+            return;
+        }
+        running = true;
+        refreshWeather();
+        handler.removeCallbacks(tick);
+        handler.postDelayed(tick, MOVE_MS);
+        if (art != null) {
+            art.setRunning(true);
+            return;
+        }
         content.setAlpha(0f);
         content.post(() -> {
             placeClock();
             content.animate().alpha(1f).setDuration(1200).start();
         });
-        handler.removeCallbacks(tick);
-        handler.postDelayed(tick, MOVE_MS);
         clockRefresh.start();
         if (wallpaperFile != null && !wallpaperFile.equals(shownFile)) loadWallpaper();
     }
 
     void stop() {
+        if (hearth != null) {
+            hearth.stop();
+            return;
+        }
+        running = false;
+        if (art != null) art.setRunning(false);
         handler.removeCallbacksAndMessages(null);   // the tick and any glow steps still queued
         clockRefresh.stop();
         content.animate().cancel();
@@ -121,6 +164,22 @@ final class ClockScene {
         try {
             cfg = Config.load(ctx);
         } catch (RuntimeException e) {
+            return;
+        }
+        int style = ctx.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE).getInt(SaverActivity.STYLE, 0);
+        if (style >= 1 && style <= SaverActivity.HEARTH) {
+            content.setVisibility(View.GONE);
+            ambient.setVisibility(View.GONE);
+            View scene;
+            if (style == SaverActivity.HEARTH) {
+                hearth = new HearthScene(ctx);
+                scene = hearth;
+            } else {
+                art = new ArtClock(ctx, style, cfg, false);
+                scene = art;
+            }
+            ((FrameLayout) content.getParent()).addView(scene,
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
             return;
         }
         // clock_glow false: plain black behind the clock (OLED); the clock itself still moves every minute.

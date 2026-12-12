@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/racePanel"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="top|right"
+    android:layout_marginEnd="60dp"
+    android:layout_marginTop="158dp"
+    android:gravity="right"
+    android:orientation="vertical"
+    android:focusable="false"
+    android:importantForAccessibility="no"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/raceKicker"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:singleLine="true"
+            android:textColor="#DDFFFFFF"
+            android:textSize="14sp"
+            android:fontFamily="@string/font_medium"
+            android:letterSpacing="0.10"
+            android:textAllCaps="true" />
+
+        <View
+            android:layout_width="3dp"
+            android:layout_height="13dp"
+            android:layout_marginStart="10dp"
+            android:id="@+id/raceBar"
+            android:background="@drawable/race_bar" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/raceHeadline"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:singleLine="true"
+        android:textColor="#FFFFFFFF"
+        android:textSize="34sp"
+        android:fontFamily="@string/font_light"
+        android:letterSpacing="-0.01"
+        android:includeFontPadding="false" />
+
+    <TextView
+        android:id="@+id/raceSessions"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:singleLine="true"
+        android:textColor="#CCFFFFFF"
+        android:textSize="14sp"
+        android:fontFamily="@string/font_medium"
+        android:letterSpacing="0.04" />
+
+    <!-- game_day: one dot per turn when the panel rotates between games (and the F1 weekend). -->
+    <LinearLayout
+        android:id="@+id/racePager"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal"
+        android:visibility="gone" />
+</LinearLayout>

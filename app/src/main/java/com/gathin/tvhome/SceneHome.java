@@ -11,21 +11,21 @@ final class SceneHome {
     private SceneHome() {
     }
 
-    /**
-     * How far the row has to scroll sideways so the card whose cell starts at cellLeft stands on the anchor, the
-     * row's left padding: positive scrolls forward, negative back. Always the whole distance, even when the cell is
-     * already on screen, so the focused card never moves from the anchor and the others pass under it.
-     */
+    /** Scroll to the leading edge while there are enough cards to fill the rest of the screen. */
+    static int shelfDx(int cellLeft, int anchorPx, int right, int cellWidth, int remaining) {
+        int distance = anchorDx(cellLeft, anchorPx);
+        if (distance <= 0 || cellWidth <= 0) return distance;
+        int gap = endSpacePx(right, remaining * cellWidth, anchorPx);
+        return Math.max(0, distance - gap);
+    }
+
     static int anchorDx(int cellLeft, int anchorPx) {
         return cellLeft - anchorPx;
     }
 
-    /**
-     * Room to leave after the last cell so it can scroll as far as the anchor too: what is left of the viewport once
-     * the anchor and one cell are taken off. Never negative (a row narrower than its viewport needs none).
-     */
-    static int endSpacePx(int viewWidthPx, int cellWidthPx, int anchorPx) {
-        return Math.max(0, viewWidthPx - cellWidthPx - anchorPx);
+    /** Empty space that would follow the remaining cells if the focused cell moved to the anchor. */
+    static int endSpacePx(int viewWidthPx, int contentWidthPx, int anchorPx) {
+        return Math.max(0, viewWidthPx - contentWidthPx - anchorPx);
     }
 
     /**

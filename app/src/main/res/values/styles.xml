@@ -3,20 +3,42 @@
     <style name="Theme.TvHome" parent="android:Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:colorBackground">@android:color/black</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:alertDialogTheme">@style/TvDialog</item>
         <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
+    <style name="TvDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/glass_panel</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorControlHighlight">#7047819B</item>
+        <item name="android:textColorPrimary">@color/primary</item>
+        <item name="android:textColorSecondary">@color/secondary</item>
+        <item name="android:backgroundDimAmount">0.65</item>
+    </style>
+
+    <style name="ScreenTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@string/font_display</item>
+        <item name="android:textColor">@color/primary</item>
+        <item name="android:textSize">28sp</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:ellipsize">end</item>
     </style>
 
     <!-- Frosted pill, tvOS style. -->
     <style name="TopButtonBase">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">42dp</item>
-        <item name="android:layout_marginStart">10dp</item>
+        <item name="android:layout_marginStart">8dp</item>
         <item name="android:paddingStart">16dp</item>
-        <item name="android:paddingEnd">20dp</item>
+        <item name="android:paddingEnd">16dp</item>
         <item name="android:gravity">center</item>
         <item name="android:background">@drawable/pill_bg</item>
         <item name="android:textColor">@drawable/pill_text</item>
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">16sp</item>
         <item name="android:fontFamily">@string/font_medium</item>
         <item name="android:letterSpacing">0.01</item>
         <item name="android:drawablePadding">9dp</item>
@@ -39,22 +61,22 @@
     <style name="SettingsSection">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">26dp</item>
-        <item name="android:textColor">#FF8FD8A8</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:letterSpacing">0.16</item>
+        <item name="android:layout_marginTop">24dp</item>
+        <item name="android:textColor">@color/accent</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:letterSpacing">0.08</item>
         <item name="android:textAllCaps">true</item>
     </style>
 
     <style name="SettingsCard">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">60dp</item>
-        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:layout_marginTop">8dp</item>
         <item name="android:background">@drawable/settings_card_bg</item>
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingEnd">20dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:orientation">horizontal</item>
     </style>
@@ -62,31 +84,34 @@
     <!-- Same card, but the row itself takes no focus: its segment pills do. -->
     <style name="SettingsCardStatic">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">60dp</item>
-        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:layout_marginTop">8dp</item>
         <item name="android:background">@drawable/settings_card_bg</item>
         <item name="android:focusable">false</item>
         <item name="android:clickable">false</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingEnd">20dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:orientation">horizontal</item>
     </style>
 
     <style name="SettingsLabel">
+        <item name="android:ellipsize">end</item>
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_weight">1</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textSize">18sp</item>
-        <item name="android:textColor">#FFF2F6FA</item>
+        <item name="android:textColor">@color/primary</item>
         <item name="android:singleLine">true</item>
     </style>
 
     <style name="SettingsValue">
+        <item name="android:maxWidth">220dp</item>
+        <item name="android:ellipsize">end</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textSize">16sp</item>
-        <item name="android:textColor">#FFC9D6E2</item>
+        <item name="android:textColor">@color/secondary</item>
         <item name="android:singleLine">true</item>
     </style>
 
@@ -95,7 +120,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginStart">12dp</item>
         <item name="android:textSize">22sp</item>
-        <item name="android:textColor">#FF6D7C8B</item>
+        <item name="android:textColor">@color/secondary</item>
         <item name="android:text">›</item>
     </style>
 
@@ -110,13 +135,14 @@
     </style>
 
     <style name="SettingsSegment">
+        <item name="android:minWidth">44dp</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">36dp</item>
         <item name="android:background">@drawable/settings_segment_bg</item>
         <item name="android:gravity">center</item>
-        <item name="android:paddingStart">15dp</item>
-        <item name="android:paddingEnd">15dp</item>
-        <item name="android:textSize">15sp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:textSize">16sp</item>
         <item name="android:textColor">@color/settings_segment_text</item>
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
@@ -141,7 +167,7 @@
         <item name="android:layout_marginTop">8dp</item>
         <item name="android:paddingStart">8dp</item>
         <item name="android:paddingEnd">8dp</item>
-        <item name="android:textColor">#FF8A98A6</item>
+        <item name="android:textColor">@color/secondary</item>
         <item name="android:textSize">14sp</item>
     </style>
 
@@ -162,22 +188,27 @@
     <style name="SettingsColumnChoice" parent="SettingsRow">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:layout_marginEnd">10dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
         <item name="android:gravity">center</item>
     </style>
-    <!-- Looks screen: one pill per small choice, focus with the same green ring as the settings cards. -->
-    <style name="LooksChip">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">48dp</item>
-        <item name="android:layout_marginEnd">12dp</item>
+    <style name="LooksChip" parent="LooksChipBase">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+    </style>
+    <style name="LooksChipBase">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">56dp</item>
         <item name="android:background">@drawable/looks_chip_bg</item>
-        <item name="android:gravity">center</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
-        <item name="android:textSize">15sp</item>
-        <item name="android:textColor">#FFF2F6FA</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:paddingHorizontal">16dp</item>
+        <item name="android:drawablePadding">12dp</item>
+        <item name="android:drawableTint">@drawable/pill_text</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:fontFamily">@string/font_medium</item>
+        <item name="android:textColor">@drawable/pill_text</item>
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
-        <item name="android:singleLine">true</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
     </style>
 </resources>

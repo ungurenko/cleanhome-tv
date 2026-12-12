@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/settings_bg"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="56dp"
+        android:paddingVertical="40dp"
+        android:clipToPadding="false"
+        android:clipChildren="false">
+
+        <TextView style="@style/ScreenTitle" android:text="@string/savers" />
+
+        <LinearLayout
+            android:id="@+id/saverCards"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp"
+            android:orientation="horizontal">
+            <TextView android:id="@+id/plain" style="@style/LooksChip"
+                android:drawableStart="@drawable/ic_clock" />
+            <TextView android:id="@+id/idle" style="@style/LooksChip"
+                android:layout_marginStart="16dp" android:drawableStart="@drawable/ic_motion" />
+            <TextView android:id="@+id/preview" style="@style/LooksChip"
+                android:layout_marginStart="16dp" android:drawableStart="@drawable/ic_saver"
+                android:text="@string/saver_preview" android:drawableEnd="@drawable/ic_next" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/weather" style="@style/LooksChipBase"
+            android:layout_marginTop="16dp" android:drawableEnd="@drawable/ic_next" />
+        <TextView android:id="@+id/saverInfo" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:textSize="15sp" android:textColor="@color/secondary"
+            android:fontFamily="@string/font_regular" android:text="@string/saver_info" />
+    </LinearLayout>
+</ScrollView>

@@ -25,25 +25,23 @@ final class HeroArt {
         // Draw a private copy: changing the bounds of the drawable a tile shows would blank the tile.
         Drawable d = live.getConstantState() != null ? live.getConstantState().newDrawable().mutate() : live;
         Rect saved = new Rect(d.getBounds());
-        Bitmap big = Bitmap.createBitmap(W * 4, H * 4, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(big);
+        Bitmap half = Bitmap.createBitmap(W * 2, H * 2, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(half);
         c.drawColor(Color.BLACK);
-        d.setBounds(0, 0, big.getWidth(), big.getHeight());
+        d.setBounds(0, 0, half.getWidth(), half.getHeight());
         d.draw(c);
         d.setBounds(saved);
-        // Halve twice: each filtered halving averages 2×2 pixels, where one 4× step would skip most of them.
-        Bitmap half = Bitmap.createScaledBitmap(big, W * 2, H * 2, true);
-        big.recycle();
         Bitmap small = Bitmap.createScaledBitmap(half, W, H, true);
         half.recycle();
 
         int[] px = new int[W * H];
+        int[] tmp = new int[W * H];
         small.getPixels(px, 0, W, 0, 0, W, H);
         saturate(px);
-        // Three box passes approximate a gaussian, so the stretched image shows no seams between pixels.
+        // Three box passes approximate a gaussian, reusing the two buffers instead of allocating 6 arrays.
         for (int pass = 0; pass < 3; pass++) {
-            px = boxBlur(px, W, H, 2, true);
-            px = boxBlur(px, W, H, 2, false);
+            boxBlur(px, tmp, W, H, 2, true);
+            boxBlur(tmp, px, W, H, 2, false);
         }
         Bitmap out = small.isMutable() ? small : small.copy(Bitmap.Config.ARGB_8888, true);
         if (out != small) small.recycle();
@@ -65,9 +63,8 @@ final class HeroArt {
         return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
     }
 
-    /** One box blur pass along rows (horizontal) or columns, edges clamped. */
-    private static int[] boxBlur(int[] src, int w, int h, int radius, boolean horizontal) {
-        int[] dst = new int[src.length];
+    /** One box blur pass along rows (horizontal) or columns, edges clamped, writing into dst. */
+    private static void boxBlur(int[] src, int[] dst, int w, int h, int radius, boolean horizontal) {
         int lines = horizontal ? h : w, length = horizontal ? w : h, span = 2 * radius + 1;
         for (int line = 0; line < lines; line++) {
             for (int i = 0; i < length; i++) {
@@ -82,6 +79,5 @@ final class HeroArt {
                 dst[horizontal ? line * w + i : i * w + line] = Color.rgb(r / span, g / span, b / span);
             }
         }
-        return dst;
     }
 }

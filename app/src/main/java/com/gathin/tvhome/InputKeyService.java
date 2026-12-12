@@ -3,9 +3,9 @@ package com.gathin.tvhome;
 import android.accessibilityservice.AccessibilityService;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.util.SparseArray;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
-import java.util.Collections;
 import java.util.Map;
 
 /**
@@ -20,11 +20,15 @@ public class InputKeyService extends AccessibilityService {
 
     private static final String ACTION_VIEW_INPUTS = "com.android.tv.action.VIEW_INPUTS";
 
+    private static final SparseArray<String> EMPTY = new SparseArray<>(0);
+
     private int[] inputKeycodes = new int[0];
-    private Map<Integer, String> appKeys = Collections.emptyMap();
-    private Map<Integer, String> appScancodes = Collections.emptyMap();
-    private Map<Integer, String> holdAppKeys = Collections.emptyMap();
-    private Map<Integer, String> holdAppScancodes = Collections.emptyMap();
+    private SparseArray<String> appKeys = EMPTY;
+    private SparseArray<String> appScancodes = EMPTY;
+    private SparseArray<String> holdAppKeys = EMPTY;
+    private SparseArray<String> holdAppScancodes = EMPTY;
+    private boolean hasScancodes;
+    private boolean hasKeycodes;
     /** restore_key_services was on when the config was read: this helper is noted for ServiceRepair. */
     private boolean repairRecord;
     /** consume_volume_keys: Volume Up/Down go to VolumeKeys instead of on to the firmware. */
@@ -42,11 +46,13 @@ public class InputKeyService extends AccessibilityService {
         if (repairRecord) ServiceRepair.connected(this, getClass());
         inputKeycodes = config.inputKeycodes;
         consumeVolumeKeys = config.consumeVolumeKeys;
-        appKeys = RemoteKeys.parseAppKeys(config.appKeys);
-        appScancodes = RemoteKeys.parseAppScancodes(config.appKeys);
+        appKeys = toSparse(RemoteKeys.parseAppKeys(config.appKeys));
+        appScancodes = toSparse(RemoteKeys.parseAppScancodes(config.appKeys));
         RemoteKeys.applyKeyFilter(this, config.keyFilter);
-        holdAppKeys = RemoteKeys.parseHoldAppKeys(config.appKeys);
-        holdAppScancodes = RemoteKeys.parseHoldAppScancodes(config.appKeys);
+        holdAppKeys = toSparse(RemoteKeys.parseHoldAppKeys(config.appKeys));
+        holdAppScancodes = toSparse(RemoteKeys.parseHoldAppScancodes(config.appKeys));
+        hasScancodes = appScancodes.size() > 0 || holdAppScancodes.size() > 0;
+        hasKeycodes = appKeys.size() > 0 || holdAppKeys.size() > 0;
         // gamepad_passthrough, off by default. Only with key_filter on: off, the service never filters keys.
         if (config.gamepadPassthrough && config.keyFilter && gamepads == null) {
             gamepads = new GamepadPassthrough(this);
@@ -60,13 +66,20 @@ public class InputKeyService extends AccessibilityService {
         return false;
     }
 
+    private static SparseArray<String> toSparse(Map<Integer, String> map) {
+        if (map == null || map.isEmpty()) return EMPTY;
+        SparseArray<String> out = new SparseArray<>(map.size());
+        for (Map.Entry<Integer, String> e : map.entrySet()) out.put(e.getKey(), e.getValue());
+        return out;
+    }
+
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
         if (consumeVolumeKeys && VolumeKeys.handle(this, event)) return true;
         // A scancode entry is more specific than any keycode, so it goes first.
-        if (RemoteKeys.handle(this, event, appScancodes.get(event.getScanCode()),
+        if (hasScancodes && RemoteKeys.handle(this, event, appScancodes.get(event.getScanCode()),
                 holdAppScancodes.get(event.getScanCode()))) return true;
-        if (RemoteKeys.handle(this, event, appKeys.get(event.getKeyCode()),
+        if (hasKeycodes && RemoteKeys.handle(this, event, appKeys.get(event.getKeyCode()),
                 holdAppKeys.get(event.getKeyCode()))) return true;
         if (!isInputKey(event.getKeyCode())) return false;
         if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {

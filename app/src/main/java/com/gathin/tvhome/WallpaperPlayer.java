@@ -112,22 +112,50 @@ final class WallpaperPlayer {
         if (config.wallpaperEnabled && !files.isEmpty()) firstPicture = decoder.submit(this::loadFirst);
     }
 
-    /** Puts the wallpaper into Home's root once the layout exists, waiting for the first picture if it is still decoding. */
+    /**
+     * Puts the wallpaper into Home's root once the layout exists. If the first picture already finished decoding
+     * alongside inflate, it is shown before the first frame; otherwise it attaches asynchronously so onCreate
+     * never blocks the first frame on JPEG decode.
+     */
     void attach(FrameLayout root) {
         this.root = root;
         caption = names.isEmpty() ? null : makeCaption(context, root);
         if (firstPicture == null) return;
         root.addView(image, 0, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        First first = null;
+        Future<First> pending = firstPicture;
+        firstPicture = null;
+        if (pending.isDone()) {
+            applyFirst(takeFirst(pending));
+            return;
+        }
+        loading = true;
+        decoder.execute(() -> {
+            First first = takeFirst(pending);
+            root.post(() -> {
+                loading = false;
+                if (closed) {
+                    if (first != null && first.bitmap != null) first.bitmap.recycle();
+                    return;
+                }
+                applyFirst(first);
+            });
+        });
+    }
+
+    private static First takeFirst(Future<First> future) {
         try {
-            first = firstPicture.get();
+            return future.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            return null;
         } catch (Exception failed) {
             // the plain colour stays
+            return null;
         }
-        firstPicture = null;
+    }
+
+    private void applyFirst(First first) {
         if (first == null) return;
         show(first.bitmap);
         // The picture covers the whole screen: the root's plain colour under it is overdraw.
@@ -332,6 +360,13 @@ final class WallpaperPlayer {
                 options.inScaled = true;
                 options.inDensity = scale[0];
                 options.inTargetDensity = scale[1];
+            }
+            // Decode directly into GPU-backed HARDWARE memory when no software scaling is required: avoids an
+            // extra 4-8 MB RAM allocation and full-bitmap CPU copy. Fall back to software + copy if unsupported.
+            if (scale == null) {
+                options.inPreferredConfig = Bitmap.Config.HARDWARE;
+                Bitmap direct = BitmapFactory.decodeFile(file.getPath(), options);
+                if (direct != null) return direct;
             }
             options.inPreferredConfig = bitmapConfig;
             Bitmap decoded = BitmapFactory.decodeFile(file.getPath(), options);

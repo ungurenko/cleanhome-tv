@@ -1,0 +1,37 @@
+<resources>
+    <string name="savers">Screensavers</string>
+    <string name="saver_bay">Still bay</string>
+    <string name="saver_orbit">Orbit</string>
+    <string name="saver_north">Winter lights</string>
+    <string name="saver_original">%1$sClassic clock</string>
+    <string name="saver_preview">Preview</string>
+    <string name="saver_idle_off">On Home · off</string>
+    <string name="saver_idle">After %1$d min</string>
+    <string name="saver_info">Starts after inactivity on the Home screen. Press any key to return.</string>
+    <string name="saver_weather">Weather · %1$s</string>
+    <string name="weather_off">off</string>
+    <string name="weather_title">Weather on screensavers</string>
+    <string name="weather_locate">Use my location</string>
+    <string name="weather_here">My location</string>
+    <string name="weather_search">Search</string>
+    <string name="weather_enter">City name</string>
+    <string name="weather_remove">Turn off and forget location</string>
+    <string name="weather_notice">Open-Meteo receives the city name for search and rounded coordinates for weather. Location is requested once.</string>
+    <string name="weather_provider">Weather by Open-Meteo · Updated every 30 minutes</string>
+    <string name="weather_searching">Looking up cities…</string>
+    <string name="weather_locating">Getting approximate location…</string>
+    <string name="weather_no_location">Location unavailable. Enter a city instead.</string>
+    <string name="weather_missing">No match. Check the city name.</string>
+    <string name="weather_loading">Getting weather…</string>
+    <string name="weather_error">Weather unavailable. Check your connection and try again.</string>
+    <string name="weather_short">Enter at least two characters.</string>
+    <string name="weather_clear">Clear</string>
+    <string name="weather_part">Partly cloudy</string>
+    <string name="weather_cloud">Cloudy</string>
+    <string name="weather_fog">Fog</string>
+    <string name="weather_rain">Rain</string>
+    <string name="weather_snow">Snow</string>
+    <string name="weather_thunder">Thunderstorm</string>
+    <string name="saver_hearth">Before midnight</string>
+    <string name="saver_hearth_info">Time and weather are hidden in this scene. Press any key to return.</string>
+</resources>

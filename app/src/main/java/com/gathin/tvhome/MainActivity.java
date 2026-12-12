@@ -1,9 +1,9 @@
 package com.gathin.tvhome;
 
-import android.Manifest;
 import android.animation.ArgbEvaluator;
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
@@ -65,6 +65,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.SoundEffectConstants;
 import android.view.ViewGroup;
+import android.view.ViewStub;
 import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.animation.AnimationUtils;
@@ -182,8 +183,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean heroDotsShown = true;
     /** The artwork's opacity behind the cinematic shelf (config.xml cinematic_art); 0 leaves it out. */
     private float heroArtAlpha = 0.5f;
-    /** Softened artwork per app (HeroArt, about 5 KB each), made the first time its dock tile is focused. */
+    /** Softened artwork per app (HeroArt, about 5 KB each), made off-thread the first time its dock tile is focused. */
     private final Map<String, Bitmap> heroArtCache = new HashMap<>();
+    private java.util.concurrent.ExecutorService heroArtExecutor;
     /** The app whose artwork heroArt shows, so focusing it again only fades it back in. */
     private String heroArtKey;
     /** The focus glow's colour while the cinematic shelf tints it, 0 for plain white glass. */
@@ -467,7 +469,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // The pill follows the network callbacks and each return to Home; only the festive light follows the
             // signal level, so only it needs this minute's binder calls (about 7 ms on the UI thread).
             if (festive) updateWifiLabel();
-            sky.update();
+            if (sky != null) sky.update();
             wallpaperPlayer.update();
             handler.postDelayed(this, MINUTE_MS);
         }
@@ -549,8 +551,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // black under it is a second full-screen fill on every frame for nothing. The starting window still uses
         // the theme's background, so launch looks the same.
         getWindow().setBackgroundDrawable(null);
-        sky = findViewById(R.id.sky);
-        sky.setIntensity(cfg.skyIntensity);
+        // Photos get only WallpaperPlayer's neutral dim. Keep the dynamic backdrop for plain Home.
+        boolean hasWallpaper = cfg.wallpaperEnabled && !cfg.wallpapers.isEmpty();
+        if (!hasWallpaper && cfg.skyIntensity > 0) {
+            sky = (SkyView) ((ViewStub) findViewById(R.id.skyStub)).inflate();
+            sky.setIntensity(cfg.skyIntensity);
+        }
         glass = findViewById(R.id.glass);
         glass.setStyle(cfg.glassStyle);
         if (festive) glass.setAccent(festival.accentColor());
@@ -558,7 +564,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // The glow is one bitmap, so its alpha can be applied while drawing it. Otherwise every frame of
         // a fade renders it into a full-screen offscreen buffer first.
         ambient.forceHasOverlappingRendering(false);
-        ambientGlow = cfg.ambientGlow;
+        ambientGlow = !hasWallpaper && cfg.ambientGlow;
         glowSnap = cfg.glowSnap;
         appGlow = cfg.appGlow;
         if (!ambientGlow) ambient.setVisibility(View.GONE);
@@ -569,14 +575,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         hero.forceHasOverlappingRendering(false);
         heroMeta = findViewById(R.id.heroMeta);
         heroDots = findViewById(R.id.heroDots);
-        heroArt = findViewById(R.id.heroArt);
         scene = cfg.sceneHome;
         cinematic = cfg.cinematicHome;
         glowStyle = cfg.glowStyle;
         heroDotsShown = cfg.cinematicDots;
         cinematicWhiteFocus = cfg.cinematicWhiteFocus;
-        heroArtAlpha = cfg.cinematicArt / 100f;
-        if (cinematic) setUpCinematicShelf(cfg.cinematicScrim);
+        heroArtAlpha = hasWallpaper ? 0f : cfg.cinematicArt / 100f;
+        if (cinematic) setUpCinematicShelf(hasWallpaper ? 0 : cfg.cinematicScrim);
         // dock_title false: the name above the dock (and the cinematic lines under it) never shows; the glow
         // still follows the dock.
         if (!cfg.dockTitle) hero.setVisibility(View.GONE);
@@ -615,13 +620,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         shamsiDate = findViewById(R.id.shamsiDate);
         stats = findViewById(R.id.stats);
         raceCalendar = cfg.raceCalendar;
-        racePanel = findViewById(R.id.racePanel);
-        raceKicker = findViewById(R.id.raceKicker);
-        raceHeadline = findViewById(R.id.raceHeadline);
-        raceSessions = findViewById(R.id.raceSessions);
-        raceBar = findViewById(R.id.raceBar);
-        racePager = findViewById(R.id.racePager);
         gameDay = GameDay.create(this, cfg.gameDay, handler, this::updatePanel);
+        if (!raceCalendar.isEmpty() || gameDay != null) {
+            racePanel = ((ViewStub) findViewById(R.id.racePanelStub)).inflate();
+            raceKicker = racePanel.findViewById(R.id.raceKicker);
+            raceHeadline = racePanel.findViewById(R.id.raceHeadline);
+            raceSessions = racePanel.findViewById(R.id.raceSessions);
+            raceBar = racePanel.findViewById(R.id.raceBar);
+            racePager = racePanel.findViewById(R.id.racePager);
+        }
         // The rotation runs on the clock that never jumps: setting the TV's time must not stall or stretch a turn.
         rotationStart = SystemClock.elapsedRealtime();
         showStats = cfg.showStats;
@@ -683,9 +690,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     int left = child.getLeft();
                     int right = child.getRight();
                     int dx;
-                    // The scene's focused card always stands on the left edge (see the end space added below).
-                    if (scene && !rtlAppGrid) dx = SceneHome.anchorDx(left, getPaddingLeft());
-                    else if (left < getPaddingLeft()) dx = left - getPaddingLeft();
+                    if (scene && !rtlAppGrid) {
+                        int remaining = getItemCount() - getPosition(child);
+                        dx = SceneHome.shelfDx(left, getPaddingLeft(), getWidth() - getPaddingRight(),
+                                child.getWidth(), remaining);
+                    } else if (left < getPaddingLeft()) dx = left - getPaddingLeft();
                     else if (right > getWidth() - getPaddingRight()) dx = right - (getWidth() - getPaddingRight());
                     else dx = 0;
                     if (dx == 0) return false;
@@ -711,28 +720,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         });
         if (scene && singleRow && !rtlAppGrid) {
-            // The scene's first card stands where the headline starts: no left padding. After the last card goes
-            // room for the rest of the screen, so the last card can scroll up to that place as well. An item
-            // decoration, not the grid's padding: the cells' width follows the grid's inner width (AppAdapter).
+            // Keep the last screenful in view rather than scrolling into empty space.
             grid.setPadding(0, grid.getPaddingTop(), grid.getPaddingRight(), grid.getPaddingBottom());
-            grid.addItemDecoration(new RecyclerView.ItemDecoration() {
-                @Override
-                public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent,
-                                           @NonNull RecyclerView.State state) {
-                    if (parent.getChildAdapterPosition(view) != state.getItemCount() - 1) return;
-                    int cell = view.getLayoutParams().width;
-                    if (cell <= 0) cell = (parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight()) / COLUMNS;
-                    outRect.right = SceneHome.endSpacePx(parent.getWidth(), cell, parent.getPaddingLeft());
-                }
-            });
         }
         ((GridLayoutManager) grid.getLayoutManager()).setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
             @Override public int getSpanSize(int position) { return !singleRow && adapter != null && adapter.isLibraryAt(position) ? COLUMNS : 1; }
         });
         grid.setHasFixedSize(true);
         grid.setItemAnimator(null);
-        // Keep a screenful of built tiles ready: scrolling back up rebinds nothing instead of reloading icons.
-        grid.setItemViewCacheSize(24);
+        // Keep a screenful of built tiles ready, scaled down on low-RAM TVs to reduce LMK kills in background.
+        ActivityManager am = getSystemService(ActivityManager.class);
+        grid.setItemViewCacheSize(am != null && am.isLowRamDevice() ? Math.max(8, COLUMNS * 2) : 24);
         // Tiles that scroll out while one is carried come back from the view cache without a rebind; set their
         // dimming again whenever one attaches, so none stays dim after the drop.
         grid.addOnChildAttachStateChangeListener(new RecyclerView.OnChildAttachStateChangeListener() {
@@ -756,7 +754,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         adapter = new AppAdapter(this, this, COLUMNS, cfg);
         dockApps = cfg.dockApps;
         fillDockLeavesSlots = !cfg.fillDock;
-        Order savedOrder = Order.load(Order.file(this));
+        Order savedOrder = StartupWarmup.takeOrder(this);
         adapter.setSavedOrder(Order.ranks(savedOrder, dockApps), Order.docked(savedOrder, dockApps));
         grid.setAdapter(adapter);
 
@@ -892,7 +890,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         btnSettings.setOnClickListener(v -> {
             if (launcherSettingsButton) startActivityForResult(
-                    new Intent(this, LooksActivity.class), LAUNCHER_SETTINGS_REQUEST);
+                    HomePreview.looks(this, adapter), LAUNCHER_SETTINGS_REQUEST);
             else open(systemIntent(Settings.ACTION_SETTINGS));
         });
         btnReorder = findViewById(R.id.btnReorder);
@@ -944,6 +942,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             makeIconOnly((TextView) btnSettings);
         }
         if (cfg.iconOnlyInputs) makeIconOnly((TextView) btnInputs);
+        // A visible shortcut on the standard header; keep compact and custom button bars intact.
+        View looks = findViewById(R.id.btnLooks);
+        if (!launcherSettingsButton && !topMenu && !iconOnlyButtons && !cfg.vpnPill
+                && topAppButtons.isEmpty() && !cfg.reorderButton && !cfg.libraryButton
+                && getResources().getConfiguration().screenWidthDp >= 900) {
+            looks.setVisibility(View.VISIBLE);
+            looks.setOnClickListener(v -> startActivityForResult(
+                    HomePreview.looks(this, adapter), LAUNCHER_SETTINGS_REQUEST));
+        }
         if (scene) setUpSceneHeader();
         iconOnlyVpn = vpnPill && cfg.iconOnlyVpn;
         if (iconOnlyVpn) {
@@ -955,10 +962,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             showSettingsMenu();
             return true;
         });
-        // A sideload has no "adb shell pm grant", so the pill can only name the network after the owner allows
-        // location access in the system dialog (Android 10+ masks the SSID without it).
-        handler.postDelayed(this::maybeAskForNetworkName, 2000);
-
         // Keep focus on the top bar at its ends and at the top: Android's focus finder would otherwise
         // jump to a tile far below when there is nothing in that direction.
         boolean rtlMenuBar = getResources().getBoolean(R.bool.rtl_menu_bar);
@@ -980,11 +983,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnWifi.setOnKeyListener(pillKeys);
         btnVpn.setOnKeyListener(pillKeys);
         btnSettings.setOnKeyListener(pillKeys);
+        looks.setOnKeyListener(pillKeys);
         btnReorder.setOnKeyListener(pillKeys);
         btnLibraryTop.setOnKeyListener(pillKeys);
         for (View button : topAppButtons) button.setOnKeyListener(pillKeys);
         if (advancedEffects) {
-            List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings));
+            List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, looks, btnSettings));
             pills.addAll(topAppButtons);
             for (View button : pills) {
                 button.setOnFocusChangeListener((view, focused) -> view.animate()
@@ -1106,7 +1110,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean openLauncherSettingsIfAsked(Intent intent) {
         if (intent == null || !ACTION_LAUNCHER_SETTINGS.equals(intent.getAction())) return false;
         setIntent(new Intent(Intent.ACTION_MAIN));
-        startActivityForResult(new Intent(this, LooksActivity.class), LAUNCHER_SETTINGS_REQUEST);
+        startActivityForResult(HomePreview.looks(this, adapter), LAUNCHER_SETTINGS_REQUEST);
         return true;
     }
 
@@ -1154,7 +1158,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onResume() {
         super.onResume();
         resumed = true;
-        perfMeter.start();
+        perfMeter.start(getWindow());
         // A festival that started or ended while Home was in the background: rebuild with or without it.
         if (festive != festival.active(LocalDate.now())) {
             recreate();
@@ -1204,7 +1208,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!updateRepo.isEmpty()) handler.postDelayed(offerUpdate, 3000);
         if (showStats) startStats();
         if (gameDay != null) gameDay.start();
-        sky.update();
+        if (sky != null) sky.update();
         wallpaperPlayer.start();
         handler.postDelayed(minuteTick, MINUTE_MS);
         if (festive && lamp != null) {
@@ -1276,8 +1280,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             heroShown = false;
             hero.setAlpha(0f);
             ambient.setAlpha(0f);
-            heroArt.animate().cancel();
-            heroArt.setAlpha(0f);
+            if (heroArt != null) {
+                heroArt.animate().cancel();
+                heroArt.setAlpha(0f);
+            }
         }
         if (rebuild) reloadTiles();
         if (animate && entrance && animations && !reducedMotion) {
@@ -1332,9 +1338,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // An updated app may bring new artwork; the backdrop is cheap to make again.
         heroArtCache.clear();
         heroArtKey = null;
-        // One LEANBACK query for both the tiles and the card checks.
-        final List<ResolveInfo> leanback = getPackageManager().queryIntentActivities(
-                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0);
+        // One LEANBACK query for both the tiles and the card checks (reusing StartupWarmup's query on cold start).
+        List<ResolveInfo> warmLeanback = StartupWarmup.takeLeanback();
+        final List<ResolveInfo> leanback = warmLeanback != null ? warmLeanback
+                : getPackageManager().queryIntentActivities(
+                        new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0);
         cards = moduleCards ? CardFeature.run(() -> Cards.discover(this, hiddenApps,
                 () -> Cards.load(Cards.storeFile(this)), leanback), none) : none;
         adapter.reload(cards.isEmpty() ? none : CardFeature.run(() -> Cards.shown(cards), none), leanback);
@@ -1390,7 +1398,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         stopAmbientAnimation();
         hero.animate().cancel();
         ambient.animate().cancel();
-        heroArt.animate().cancel();
+        if (heroArt != null) heroArt.animate().cancel();
         handler.removeCallbacks(minuteTick);
         handler.removeCallbacks(openWhenOnline);
         handler.removeCallbacks(offerUpdate);
@@ -1428,16 +1436,24 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         super.onTrimMemory(level);
         // RUNNING_LOW and CRITICAL also arrive while Home is visible when an accessibility service keeps the
         // process in the foreground; never blank the screen the owner is looking at.
-        if (!MemoryTrimPolicy.shouldRelease(level, started)) return;
-        adapter.clear();
-        // Detach the adapter too: with Home stopped no layout pass runs, so the tile views (and the bitmaps
-        // they hold) would stay attached until Home comes back. setAdapter(null) recycles them now.
-        grid.setAdapter(null);
-        grid.getRecycledViewPool().clear();
-        heroArtCache.clear();
-        heroArtKey = null;
-        wallpaperPlayer.releaseForMemoryPressure();
-        tileRefresh.invalidate();
+        if (MemoryTrimPolicy.shouldRelease(level, started)) {
+            adapter.clear();
+            // Detach the adapter too: with Home stopped no layout pass runs, so the tile views (and the bitmaps
+            // they hold) would stay attached until Home comes back. setAdapter(null) recycles them now.
+            grid.setAdapter(null);
+            grid.getRecycledViewPool().clear();
+            heroArtCache.clear();
+            heroArtKey = null;
+            AppLibraryDialog.trimIconCache();
+            wallpaperPlayer.releaseForMemoryPressure();
+            tileRefresh.invalidate();
+        } else if (MemoryTrimPolicy.shouldSoftTrim(level, started)) {
+            // Drop non-essential caches on UI_HIDDEN / RUNNING_MODERATE while keeping the dock & wallpaper warm.
+            heroArtCache.clear();
+            heroArtKey = null;
+            AppLibraryDialog.trimIconCache();
+            grid.getRecycledViewPool().clear();
+        }
     }
 
     @Override
@@ -1458,6 +1474,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         RemoteKeys.release(this);
         cancelHoldOk();
         if (gameDay != null) gameDay.shutdown();
+        if (heroArtExecutor != null) heroArtExecutor.shutdownNow();
         unregisterReceiver(packageReceiver);
         if (openOnStartOnWake) unregisterReceiver(wakeReceiver);
         wallpaperPlayer.close();
@@ -1554,13 +1571,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 dockEditSlot = -1;
                 dimOthers();
                 focusTile(slot);
+                showEditGuide(R.string.dock_edit_hint);
                 return true;
             }
             case DOCK_CHOOSE_PLACE:
                 dockEditSlot = pos;
                 dimOthers();
                 focusTile(Math.min(COLUMNS, adapter.movableCount() - 1));
-                Toast.makeText(this, R.string.dock_edit_pick_app, Toast.LENGTH_LONG).show();
+                showEditGuide(R.string.dock_edit_pick_app);
                 return true;
             case DOCK_SWAP_WAITING_APP: {
                 int from = adapter.positionOf(dockEditAppKey);
@@ -1583,6 +1601,29 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return grid.getChildAdapterPosition((View) f.getParent());
     }
 
+    private TextView editGuide;
+
+    /** Keep the next action visible until the owner finishes arranging the shelf. */
+    private void showEditGuide(int message) {
+        if (editGuide == null) {
+            editGuide = new TextView(this);
+            editGuide.setBackgroundResource(R.drawable.gesture_hint_bg);
+            editGuide.setTextColor(getColor(R.color.primary));
+            editGuide.setTextSize(15);
+            editGuide.setGravity(Gravity.CENTER);
+            int x = Math.round(16 * density), y = Math.round(6 * density);
+            editGuide.setPadding(x, y, x, y);
+            editGuide.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            lp.setMargins(x, 0, x, Math.round(8 * density));
+            root.addView(editGuide, lp);
+        }
+        editGuide.setText(message);
+        editGuide.setVisibility(View.VISIBLE);
+    }
+
     /** The reorder button: turns the mode on (focus goes back to the last tile), or off again. */
     private void toggleReorder() {
         if (reordering) {
@@ -1591,7 +1632,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (!beginReorder()) return;
         focusTile(Math.max(0, Math.min(lastFocused, adapter.movableCount() - 1)));
-        Toast.makeText(this, R.string.reorder_hint, Toast.LENGTH_LONG).show();
+        showEditGuide(R.string.reorder_hint);
     }
 
     /** The start shared by reorder and edit-dock mode. False when there is nothing to move. */
@@ -1617,7 +1658,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         dockEditing = true;
         dockEditSlot = -1;
         focusTile(0);
-        Toast.makeText(this, R.string.dock_edit_hint, Toast.LENGTH_LONG).show();
+        showEditGuide(R.string.dock_edit_hint);
     }
 
     /**
@@ -1636,11 +1677,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             dockEditSlot = pos;
             dimOthers();
             focusTile(Math.min(COLUMNS, n - 1));
-            Toast.makeText(this, R.string.dock_edit_pick_app, Toast.LENGTH_LONG).show();
+            showEditGuide(R.string.dock_edit_pick_app);
         } else {
             dockEditAppKey = key;
             focusTile(0);
-            Toast.makeText(this, R.string.dock_edit_pick_place, Toast.LENGTH_LONG).show();
+            showEditGuide(R.string.dock_edit_pick_place);
         }
     }
 
@@ -1663,12 +1704,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void pickUp(int pos) {
         if (pos >= adapter.movableCount()) return;   // the "Default home" tile stays put
         movingKey = adapter.keyAt(pos);
+        showEditGuide(R.string.move_hint);
         dimOthers();
     }
 
     /** Puts the carried tile down where it is; the mode stays on. */
     private void drop() {
         movingKey = null;
+        if (reordering) showEditGuide(R.string.reorder_hint);
         dimOthers();
     }
 
@@ -1695,8 +1738,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         dockEditing = false;
         dockEditSlot = -1;
         dockEditAppKey = null;
-        drop();
         reordering = false;
+        drop();
+        if (editGuide != null) editGuide.setVisibility(View.GONE);
         adapter.setReordering(false);
         glass.setAccent(festive ? festival.accentColor() : 0);
         btnReorder.setActivated(false);
@@ -1806,7 +1850,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (appLibrary != null) appLibrary.close();
         if (openPopup != null) openPopup.dismiss();
         libraryFocusPending = false;
-        libraryFromTopBar = false;
+        libraryFromTopBar = btnLibraryTop.isFocused();
         libraryFromVpnPill = false;
         appLibrary = new AppLibraryDialog(this, animations, reducedMotion, appLibrarySelection, libraryOkOpens, adapter::containsPackage, () -> reloadApps(false), () -> {
             appLibrary = null;
@@ -2013,6 +2057,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** The shelf's text for this dock app: its name and, on the cinematic shelf, "Last opened" and the dots. */
     private void fillHero(int position, String label) {
+        // Leave the same safe area as the app shelf on each side.
+        int maxWidth = root.getWidth() - Math.round(136 * density);
+        if (maxWidth > 0 && maxWidth != heroName.getMaxWidth()) {
+            heroName.setMaxWidth(maxWidth);
+            heroMeta.setMaxWidth(maxWidth);
+        }
         heroName.setText(label);
         if (!cinematic) return;
         updateHeroMeta(position);
@@ -2028,10 +2078,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void setUpCinematicShelf(int scrimPercent) {
         if (scene) {
             // The scene's headline: Unbounded Bold, smaller than the cinematic 68sp so long names ("Яндекс Музыка") fit.
-            heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 52f);
+            heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 46f);
             heroName.setTypeface(UiFont.get(this, R.string.font_display));
-            heroName.setLetterSpacing(-0.03f);
-            heroMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
+            heroName.setLetterSpacing(-0.015f);
+            heroMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
             heroMeta.setTypeface(UiFont.get(this, R.string.font_regular));
         } else {
             heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 68f);
@@ -2039,11 +2089,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         heroMeta.setVisibility(View.INVISIBLE);   // keeps its height, so the name does not jump when it fills in
         heroDots.setVisibility(heroDotsShown ? View.VISIBLE : View.GONE);
-        heroArt.setVisibility(heroArtAlpha > 0f ? View.VISIBLE : View.GONE);
-        // One stretched bitmap: apply its alpha while drawing instead of through an offscreen buffer.
-        heroArt.forceHasOverlappingRendering(false);
+        if (heroArtAlpha > 0f) {
+            heroArt = (ImageView) ((ViewStub) findViewById(R.id.heroArtStub)).inflate();
+            heroArt.setVisibility(View.VISIBLE);
+            // One stretched bitmap: apply its alpha while drawing instead of through an offscreen buffer.
+            heroArt.forceHasOverlappingRendering(false);
+        }
         if (scrimPercent <= 0) return;   // cinematic_scrim 0: no scrim at all
-        View scrim = findViewById(R.id.heroScrim);
+        View scrim = ((ViewStub) findViewById(R.id.heroScrimStub)).inflate();
         Drawable shade = scrimDrawable();
         // On the bitmap's paint, not the view: a view's alpha would draw the full screen through an offscreen buffer.
         shade.setAlpha(scrimPercent * 255 / 100);
@@ -2062,10 +2115,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         boolean rtl = getResources().getBoolean(R.bool.rtl_menu_bar);
         Paint paint = new Paint();
         paint.setShader(new LinearGradient(rtl ? w : 0, 0, rtl ? 0 : w, 0,
-                new int[]{0xD1060406, 0x59060406, 0x00060406}, new float[]{0f, 0.42f, 0.7f}, Shader.TileMode.CLAMP));
+                new int[]{0xEA061023, 0x74061023, 0x00061023}, new float[]{0f, 0.42f, 0.7f}, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
         paint.setShader(new LinearGradient(0, 0, 0, h,
-                new int[]{0x00060406, 0x00060406, 0xDB060406, 0xFF060406}, new float[]{0f, 0.28f, 0.58f, 0.76f},
+                new int[]{0x8C030C1D, 0x00030C1D, 0xC2030C1D, 0xFF030C1D}, new float[]{0f, 0.29f, 0.62f, 0.90f},
                 Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
         BitmapDrawable scrim = new BitmapDrawable(getResources(), bmp);
@@ -2073,8 +2126,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return scrim;
     }
 
-    /** Swaps the backdrop to this app's artwork: fade out, swap, fade in, the way the shelf's name changes. */
+    /** Swaps the backdrop to this app's artwork: computes off-thread on cache miss so focus never drops frames. */
     private void showHeroArt(int position) {
+        if (heroArt == null) return;
         String key = adapter.keyAt(position);
         if (key == null) return;
         heroArt.animate().cancel();
@@ -2082,13 +2136,36 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             fadeHeroArt(420);
             return;
         }
-        Bitmap art = heroArtCache.get(key);
-        if (art == null) {
-            art = HeroArt.from(adapter.artworkAt(position));
-            if (art != null) heroArtCache.put(key, art);
-        }
         heroArtKey = key;
-        final Bitmap next = art;
+        Bitmap cached = heroArtCache.get(key);
+        if (cached != null) {
+            applyHeroArt(cached);
+            return;
+        }
+        Drawable source = adapter.artworkAt(position);
+        if (source == null) {
+            applyHeroArt(null);
+            return;
+        }
+        final Drawable copy = source.getConstantState() != null ? source.getConstantState().newDrawable().mutate() : source;
+        if (heroArtExecutor == null) {
+            heroArtExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "hero-art"));
+        }
+        heroArtExecutor.execute(() -> {
+            Bitmap built = HeroArt.from(copy);
+            heroArt.post(() -> {
+                if (isDestroyed()) {
+                    if (built != null) built.recycle();
+                    return;
+                }
+                if (built != null) heroArtCache.put(key, built);
+                if (key.equals(heroArtKey)) applyHeroArt(built);
+            });
+        });
+    }
+
+    private void applyHeroArt(Bitmap next) {
+        if (heroArt == null) return;
         if (!animations || reducedMotion || heroArt.getAlpha() == 0f) {
             heroArt.setImageBitmap(next);
             fadeHeroArt(600);
@@ -2173,7 +2250,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 // side away from the headline, and a smaller one in the top corner. The scrim keeps the text side dark.
                 paint.setShader(new RadialGradient(
                         w * 0.72f, h * 1.05f, w * 0.95f,
-                        new int[]{0x99FFFFFF, 0x4DFFFFFF, 0x00FFFFFF},
+                        new int[]{0x80FFFFFF, 0x38FFFFFF, 0x00FFFFFF},
                         new float[]{0f, 0.5f, 1f},
                         Shader.TileMode.CLAMP));
                 canvas.drawRect(0, 0, w, h, paint);
@@ -2252,8 +2329,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         hero.animate().cancel();
         ambient.animate().cancel();
         hero.setAlpha(0f);
-        heroArt.animate().cancel();
-        heroArt.setAlpha(0f);
+        if (heroArt != null) {
+            heroArt.animate().cancel();
+            heroArt.setAlpha(0f);
+        }
         heroShown = false;
         if (!ambientGlow) return;
         if (!animations || reducedMotion) {
@@ -2282,16 +2361,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         stopAmbientAnimation();
         hero.animate().cancel();
         ambient.animate().cancel();
-        heroArt.animate().cancel();
+        if (heroArt != null) heroArt.animate().cancel();
         heroShown = false;
         if (animations && !reducedMotion) {
             hero.animate().alpha(0f).setDuration(160).start();
             if (ambientGlow) ambient.animate().alpha(0f).setDuration(300).start();
-            heroArt.animate().alpha(0f).setDuration(300).start();
+            if (heroArt != null) heroArt.animate().alpha(0f).setDuration(300).start();
         } else {
             hero.setAlpha(0f);
             ambient.setAlpha(0f);
-            heroArt.setAlpha(0f);
+            if (heroArt != null) heroArt.setAlpha(0f);
         }
     }
 
@@ -2591,8 +2670,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     /**
-     * scene_home: a compact clock with the date on one line under it, and the buttons on the right as plain text
-     * that takes a pill only while focused (pill_bg_flat). The date's lines and the clock's AM/PM tag are left as
+     * scene_home: a compact clock with the date on one line under it, and the buttons on the right on tinted glass
+     * that turns white when focused (pill_bg_flat). The date's lines and the clock's AM/PM tag are left as
      * config.xml has them.
      */
     private void setUpSceneHeader() {
@@ -2603,15 +2682,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         date.setFormat24Hour(pattern);
         date.setAllCaps(false);
         date.setLetterSpacing(0.01f);
-        date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
-        date.setTextColor(0xE6FAF6EF);
-        int[] buttons = {R.id.btnInputs, R.id.btnWifi, R.id.btnSettings, R.id.btnReorder, R.id.btnLibraryTop};
+        date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+        date.setTextColor(0xECF5F9FF);
+        int[] buttons = {R.id.btnInputs, R.id.btnWifi, R.id.btnSettings, R.id.btnLooks, R.id.btnReorder, R.id.btnLibraryTop};
         for (int id : buttons) {
             TextView button = findViewById(id);
             button.setBackgroundResource(R.drawable.pill_bg_flat);
             button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
-            // Plain text has no pill behind it to keep it readable over a bright wallpaper.
-            button.setShadowLayer(8 * density, 0f, density, 0x99070A14);
+            button.setSingleLine(true);
+            button.setEllipsize(TextUtils.TruncateAt.END);
         }
     }
 
@@ -2694,6 +2773,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     @Override public void onLibraryUp() {
         if (adapter.appCount() == 0) { firstTopButton().requestFocus(); return; }
+        if (singleRow) { focusTile(adapter.appCount() - 1); return; }
         int lastRow = ((adapter.appCount() - 1) / COLUMNS) * COLUMNS;
         focusTile(Math.min(lastRow + lastFocused % COLUMNS, adapter.appCount() - 1));
     }
@@ -2864,6 +2944,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * each team's next game takes a turn there, and the theme's F1 weekend is one more turn drawn as today.
      */
     private void updatePanel() {
+        if (racePanel == null) return;
         if (gameDay == null) {
             updateRace();
             return;
@@ -2940,6 +3021,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void updateRace() {        // an empty calendar (a theme without race_calendar, or a reset) hides a panel the last theme showed
+        if (racePanel == null) return;
         RaceWeekend.State s = raceCalendar.isEmpty() ? null : RaceWeekend.at(raceCalendar, java.time.Instant.now());
         if (s == null) {
             racePanel.setVisibility(View.GONE);
@@ -3001,28 +3083,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         });
         root.invalidate();   // a resume that changes nothing on screen still draws once, so the refresh runs
-    }
-
-    /** Shows the Wi-Fi network name on the button when we can read it, otherwise the connection type. */
-    @SuppressWarnings("deprecation")
-    private static final int REQUEST_NETWORK_NAME = 4411;
-
-    /** Asks once for the location access that unmutes the Wi-Fi SSID; the dialog is the TV's own. */
-    private void maybeAskForNetworkName() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
-        if (!showNetworkPill) return;
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) return;
-        SharedPreferences prefs = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
-        if (prefs.getBoolean("network_name_prompted", false)) return;
-        prefs.edit().putBoolean("network_name_prompted", true).apply();
-        requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION}, REQUEST_NETWORK_NAME);
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQUEST_NETWORK_NAME) updateWifiLabel();
     }
 
     /** First launch only: one quiet line about the two gestures that are easy to miss. */
@@ -3357,6 +3417,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         btnInputs.setVisibility(any ? View.VISIBLE : View.GONE);
+        // Keep enough width for the clock and date when a fourth button joins the standard bar.
+        if (findViewById(R.id.btnLooks).getVisibility() == View.VISIBLE) {
+            TextView settings = findViewById(R.id.btnSettings);
+            if (any && !TextUtils.isEmpty(settings.getText())) {
+                makeIconOnly(settings);
+            } else if (!any && TextUtils.isEmpty(settings.getText())) {
+                settings.getLayoutParams().width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                int pad = Math.round(16 * density);
+                settings.setPaddingRelative(pad, 0, pad, 0);
+                settings.setCompoundDrawablePadding(Math.round(9 * density));
+                settings.setText(R.string.settings);
+            }
+        }
     }
 
     /** boot_to_live_tv, or the Open on start app: the first time Home comes up after the TV starts, open that app
@@ -3829,7 +3902,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         addInputRow(rows, popup, R.drawable.ic_swap_vert, getString(R.string.reorder), -1, this::toggleReorder);
         if (launcherSettingsButton) {
             addInputRow(rows, popup, R.drawable.ic_home_settings_pill, getString(R.string.launcher_settings), -1,
-                    () -> startActivityForResult(new Intent(this, LooksActivity.class), LAUNCHER_SETTINGS_REQUEST));
+                    () -> startActivityForResult(HomePreview.looks(this, adapter), LAUNCHER_SETTINGS_REQUEST));
         } else {
             addInputRow(rows, popup, R.drawable.ic_settings, getString(R.string.settings), -1,
                     () -> open(systemIntent(Settings.ACTION_SETTINGS)));
@@ -3851,7 +3924,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 () -> startActivity(new Intent(this, WallpaperPickerActivity.class)));
         addSettingsMenuRow(rows, popup, R.string.perf_label, this::showPerfDialog);
         if (!launcherSettingsButton) addSettingsMenuRow(rows, popup, R.string.launcher_settings, () -> startActivityForResult(
-                new Intent(this, LooksActivity.class), LAUNCHER_SETTINGS_REQUEST));
+                HomePreview.looks(this, adapter), LAUNCHER_SETTINGS_REQUEST));
         // Firmware that ships its own settings app next to the AOSP one (Xiaomi China is one): the
         // vendor app holds pages the AOSP settings has no row for, such as Account & Security with
         // the ADB switch. Offered here only while one of them is installed.
@@ -3867,7 +3940,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // A launcher may not restart the TV itself; the Home key helper can open the system power menu instead.
         if (HomeKeyService.canOpenPowerMenu()) addSettingsMenuRow(rows, popup, R.string.power_menu, HomeKeyService::openPowerMenu);
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        popup.setWidth(Math.max((int) (200 * density), panel.getMeasuredWidth()));
+        popup.setWidth(Math.max((int) (256 * density), panel.getMeasuredWidth()));
         // Hebrew puts Settings at the left of the header: grow the menu inward from it.
         dropIn(popup, panel, anchor, getResources().getBoolean(R.bool.rtl_menu_bar)
                 ? Gravity.START : Gravity.END);
@@ -3989,7 +4062,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (at < 0) return;
             focusTile(at);
             pickUp(at);
-            Toast.makeText(this, R.string.reorder_hint, Toast.LENGTH_LONG).show();
         });
         if (appLibraryEnabled) addSettingsMenuRow(rows, popup, R.string.library_remove_shortcut, () -> {
             if (LibraryApps.save(this, pkg, false)) reloadApps(false);
@@ -3999,7 +4071,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Intent info = SystemSettings.appInfo(this, pkg);
         if (info != null) addSettingsMenuRow(rows, popup, R.string.library_app_info, () -> open(info));
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        popup.setWidth(Math.max((int) (200 * density), panel.getMeasuredWidth()));
+        popup.setWidth(Math.max((int) (256 * density), panel.getMeasuredWidth()));
         // Dock tiles sit near the bottom of the screen: open the menu above the tile when it would not fit below.
         int[] at = new int[2];
         card.getLocationInWindow(at);
@@ -4012,7 +4084,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             panel.setScaleY(0.92f);
             panel.setTranslationY(8 * density);
             openPopup = popup;
-            popup.showAtLocation(root, Gravity.NO_GRAVITY, at[0], Math.max(0, at[1] - gap - height));
+            int x = Math.max(gap, Math.min(at[0], root.getWidth() - popup.getWidth() - gap));
+            popup.showAtLocation(root, Gravity.NO_GRAVITY, x, Math.max(0, at[1] - gap - height));
             panel.animate().alpha(1f).scaleY(1f).translationY(0f).setDuration(220)
                     .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
         }
@@ -4032,7 +4105,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void addSettingsMenuRow(LinearLayout rows, PopupWindow popup, int title, Runnable action) {
         View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
-        row.findViewById(R.id.icon).setVisibility(View.GONE);
+        int icon = R.drawable.ic_apps;
+        if (title == R.string.wallpaper_label) icon = R.drawable.ic_wallpaper;
+        else if (title == R.string.perf_label) icon = R.drawable.ic_stats;
+        else if (title == R.string.launcher_settings) icon = R.drawable.ic_tune;
+        else if (title == R.string.native_settings) icon = R.drawable.ic_settings;
+        else if (title == R.string.power_menu) icon = R.drawable.ic_power;
+        else if (title == R.string.library_app_info) icon = R.drawable.ic_info;
+        else if (title == R.string.tile_move || title == R.string.reorder) icon = R.drawable.ic_swap_vert;
+        else if (title == R.string.library_remove_shortcut) icon = R.drawable.ic_none;
+        ((ImageView) row.findViewById(R.id.icon)).setImageResource(icon);
         row.findViewById(R.id.dot).setVisibility(View.GONE);
         row.findViewById(R.id.status).setVisibility(View.GONE);
         ((TextView) row.findViewById(R.id.title)).setText(title);
@@ -4112,7 +4194,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setLayout((int) (440 * density), ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setLayout((int) (520 * density), ViewGroup.LayoutParams.WRAP_CONTENT);
             w.setDimAmount(0.6f);
         }
         // One decision per prompt: the buttons and Back (cancel) all end here.
@@ -4189,7 +4271,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setLayout((int) (440 * density), ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setLayout((int) (520 * density), ViewGroup.LayoutParams.WRAP_CONTENT);
             w.setDimAmount(0.6f);
         }
         later.setOnClickListener(v -> {
@@ -4205,6 +4287,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // From here Back would only hide a download that still ends in the installer: it stays put instead.
             dialog.setCancelable(false);
             body.setText(R.string.update_downloading);
+            later.setAlpha(0.5f);
+            update.setAlpha(0.5f);
             later.setEnabled(false);
             update.setEnabled(false);
             Updater.download(this, offer, (apk, error) -> {
@@ -4252,7 +4336,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (getResources().getBoolean(R.bool.rtl_menu_bar))
             panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         LinearLayout rows = panel.findViewById(R.id.rows);
-        final PopupWindow popup = glassPopup(panel, (int) (400 * density));
+        final PopupWindow popup = glassPopup(panel, (int) (464 * density));
         List<Cards.Card> listed = new ArrayList<>(cards);
         Collections.sort(listed, Cards::byLabel);
         for (Cards.Card card : listed) {
