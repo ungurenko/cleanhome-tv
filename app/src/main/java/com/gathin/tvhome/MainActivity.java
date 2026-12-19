@@ -4473,19 +4473,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 
-    /** Sideloaded without ADB the launcher cannot be made Home by cmd; ask for the Android 10+ Home role once. */
+    /** Sideloaded without ADB the launcher cannot be made Home by cmd; show the system Home picker once. */
     private void requestHomeRoleIfNeeded() {
         if (Build.VERSION.SDK_INT < 29) return;
-        try {
-            android.app.role.RoleManager roleManager = getSystemService(android.app.role.RoleManager.class);
-            if (roleManager == null) return;
-            if (!roleManager.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME)) return;
-            if (roleManager.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) return;
-            SharedPreferences prefs = getSharedPreferences("home_role", MODE_PRIVATE);
-            if (prefs.getBoolean("asked", false)) return;
-            prefs.edit().putBoolean("asked", true).apply();
-            startActivityForResult(roleManager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME), 9001);
-        } catch (Throwable ignored) {
-        }
+        if (!HomeRole.available(this) || HomeRole.isDefault(this)) return;
+        SharedPreferences prefs = getSharedPreferences("home_role", MODE_PRIVATE);
+        if (prefs.getBoolean("asked_v2", false)) return;
+        int hint = HomeRole.openPicker(this);
+        if (hint == 0) return;
+        prefs.edit().putBoolean("asked_v2", true).apply();
+        Toast.makeText(this, getString(hint, getString(R.string.app_name)), Toast.LENGTH_LONG).show();
     }
 }

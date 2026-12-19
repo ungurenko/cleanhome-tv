@@ -1,10 +1,7 @@
 package com.gathin.tvhome;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
-import android.content.Intent;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.widget.Toast;
 
 /** Lets the user change HOME through the system UI, without shell or privileged permissions. The picker is translucent
@@ -22,13 +19,13 @@ public class HomeSettingsActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (state != null) { left = true; return; }
-        try {
-            startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
-            Toast.makeText(this, R.string.home_settings_help, Toast.LENGTH_LONG).show();
-        } catch (ActivityNotFoundException | SecurityException unavailable) {
+        int hint = HomeRole.openPicker(this);
+        if (hint == 0) {
             Toast.makeText(this, R.string.not_available, Toast.LENGTH_LONG).show();
             finish();
+            return;
         }
+        Toast.makeText(this, getString(hint, getString(R.string.app_name)), Toast.LENGTH_LONG).show();
     }
 
     @Override
