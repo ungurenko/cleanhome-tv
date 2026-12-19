@@ -62,8 +62,10 @@
     <string name="wallpaper_theme_default">Theme default</string>
     <string name="animations_state">Animations: %1$s</string>
     <string name="advanced_effects">Advanced effects</string>
+    <string name="advanced_effects_title">Turn on effects?</string>
     <string name="advanced_effects_state">Advanced effects: %1$s</string>
     <string name="open_on_start_label">Open on start</string>
+    <string name="open_on_start_none">Don\'t open</string>
     <string name="open_on_start_state">Open on start: %1$s</string>
     <string name="advanced_effects_warning">Adds a lifted tile, icon zoom and smooth colour transitions. May increase memory use; the actual difference depends on your TV.</string>
     <string name="follow_theme">Follow theme (reset on-TV choices)</string>
@@ -178,7 +180,9 @@
     <string name="settings_section_system">System</string>
     <string name="gesture_hint">↑  Top bar     ·     Hold OK for app options</string>
 
-    <string name="settings_follow_theme_reset">Reset choices</string>
+    <string name="settings_follow_theme_reset">Reset</string>
+    <string name="settings_follow_theme_own">Custom</string>
+    <string name="settings_follow_theme_title">Reset theme settings?</string>
     <string name="settings_follow_theme_current">Theme default</string>
     <string name="wifi_name_value_allow">Allow access</string>
     <string name="settings_live_preview">Live preview</string>

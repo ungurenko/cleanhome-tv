@@ -37,16 +37,16 @@
     <string name="shamsi_month_bahman">бахмана</string>
     <string name="shamsi_month_esfand">эсфанда</string>
     <string name="stats_cpu">CPU %1$d%%</string>
-    <string name="stats_memory">Память %1$d / %2$d МБ</string>
-    <string name="stats_storage">Накопитель %1$s свободно</string>
+    <string name="stats_memory">Память: %1$d / %2$d МБ</string>
+    <string name="stats_storage">Свободно на накопителе: %1$s</string>
     <string name="storage_gb_whole">%1$.0f ГБ</string>
     <string name="storage_gb_decimal">%1$.1f ГБ</string>
     <string name="dream_name">Часы</string>
     <string name="vpn">VPN</string>
     <string name="vpn_off">VPN отключён</string>
     <string name="home_settings">Главный экран по умолчанию</string>
-    <string name="home_settings_help">Выберите «%1$s» в открывшемся окне — он сразу станет главным экраном. Чтобы вернуться на родной экран, выберите его там же.</string>
-    <string name="home_role_help">В открывшемся окне выберите «%1$s» в списке, затем нажмите кнопку подтверждения (слева от «Отмена»).</string>
+    <string name="home_settings_help">Выберите «%1$s» в открывшемся окне и подтвердите. Чтобы вернуться на родной экран, выберите его там же.</string>
+    <string name="home_role_help">В открывшемся окне выберите «%1$s» в списке и нажмите кнопку подтверждения.</string>
     <string name="home_resolver_help">Выберите «%1$s» и нажмите «Всегда».</string>
     <string name="input_key_service_description">Открывает список источников при нажатии кнопки выбора источника на пульте.</string>
     <string name="home_key_name">Кнопка «Домой»</string>
@@ -60,17 +60,17 @@
     <string name="card_prompt_identity">%1$s, ключ %2$s</string>
     <string name="card_keep_hidden">Не показывать</string>
     <string name="card_show">Показать карточку</string>
-    <string name="card_not_saved">Не удалось сохранить выбор</string>
+    <string name="card_not_saved">Не удалось сохранить выбор. Попробуйте ещё раз.</string>
     <string name="module_cards">Карточки приложений</string>
     <string name="no_module_cards">Нет приложений с карточками</string>
     <string name="card_app_name">Приложение: %1$s</string>
     <string name="card_state_shown">Показывается</string>
-    <string name="card_state_over_limit">Включена, но не показана: лимит 8</string>
+    <string name="card_state_over_limit">Включена, но не показывается: на главном уже 8 карточек</string>
     <string name="card_state_hidden">Скрыта</string>
-    <string name="card_state_new">Новая</string>
-    <string name="card_state_new_key">Новый ключ</string>
-    <string name="card_state_new_label">Новое название</string>
-    <string name="launcher_settings">Оформление</string>
+    <string name="card_state_new">Новая карточка</string>
+    <string name="card_state_new_key">Подпись изменилась</string>
+    <string name="card_state_new_label">Название изменилось</string>
+    <string name="launcher_settings">Настройки главного экрана</string>
     <string name="native_settings">Настройки производителя</string>
     <string name="columns_label">Приложений в ряду</string>
     <string name="dock_opacity_label">Непрозрачность фона избранного</string>
@@ -82,8 +82,10 @@
     <string name="wallpaper_theme_default">Как в теме</string>
     <string name="animations_state">Анимация: %1$s</string>
     <string name="advanced_effects">Расширенные эффекты</string>
+    <string name="advanced_effects_title">Включить эффекты?</string>
     <string name="advanced_effects_state">Расширенные эффекты: %1$s</string>
-    <string name="open_on_start_label">Открывать при запуске</string>
+    <string name="open_on_start_label">Открывать при включении ТВ</string>
+    <string name="open_on_start_none">Не открывать</string>
     <string name="open_on_start_state">Открывать при запуске: %1$s</string>
     <string name="advanced_effects_warning">Плитки будут приподниматься, а цвета — плавно меняться. На некоторых телевизорах это замедляет работу.</string>
     <string name="follow_theme">Следовать теме (сбросить выбор)</string>
@@ -92,12 +94,12 @@
     <string name="quick_picture">Экран</string>
     <string name="quick_network">Сеть</string>
     <string name="quick_apps">Приложения</string>
-    <string name="quick_apps_hint">Включить снова</string>
+    <string name="quick_apps_hint">Управление приложениями</string>
     <string name="on">Вкл.</string>
     <string name="off">Выкл.</string>
     <string name="enable">Включить</string>
     <string name="dock_edit">Изменить избранное</string>
-    <string name="power_menu">Перезагрузить…</string>
+    <string name="power_menu">Питание…</string>
     <string name="dock_edit_hint">ОК — выбрать место в избранном   ·   Назад — выйти</string>
     <string name="dock_edit_pick_app">ОК — поставить приложение   ·   Назад — выбрать место</string>
     <string name="tile_add_to_dock">В избранное</string>
@@ -106,7 +108,7 @@
     <string name="reorder">Порядок приложений</string>
     <string name="tile_move">Переместить</string>
     <string name="reorder_hint">ОК — выбрать приложение   ·   Назад — сохранить</string>
-    <string name="reorder_not_saved">Не удалось сохранить новый порядок</string>
+    <string name="reorder_not_saved">Не удалось сохранить новый порядок. Попробуйте ещё раз.</string>
     <string name="app_library">Библиотека приложений</string>
     <string name="library_empty">Нет приложений для запуска</string>
     <string name="library_on_home">На главном</string>
@@ -114,8 +116,8 @@
     <string name="library_remove_shortcut">Убрать с главного экрана</string>
     <string name="library_open">Открыть</string>
     <string name="library_app_info">О приложении</string>
-    <string name="library_save_failed">Не удалось сохранить ярлык</string>
-    <string name="library_recent">Новое</string>
+    <string name="library_save_failed">Не удалось обновить главный экран. Попробуйте ещё раз.</string>
+    <string name="library_recent">Недавнее</string>
     <string name="library_hint_add">ОК — добавить на главный экран     ·     Удерживайте ОК для меню</string>
     <string name="library_hint_open">ОК — открыть     ·     Удерживайте ОК для меню</string>
     <plurals name="library_app_count">
@@ -165,7 +167,7 @@
     <string name="wallpaper_picker_photo">Обои %1$d</string>
     <string name="wallpaper_picker_check">✓</string>
     <string name="wallpaper_state_rotation">Автосмена</string>
-    <string name="wallpaper_state_none">Выключены</string>
+    <string name="wallpaper_state_none">Без обоев</string>
     <string name="wallpaper_state_picture">%1$d из %2$d</string>
 
     <string name="wifi_name_allow">Имя Wi-Fi: разрешить доступ</string>
@@ -176,13 +178,15 @@
     <string name="gesture_hint">↑  Панель управления     ·     Удерживайте ОК для меню приложения</string>
 
     <string name="settings_follow_theme_reset">Сбросить</string>
-    <string name="settings_follow_theme_current">По умолчанию</string>
+    <string name="settings_follow_theme_own">Свои настройки</string>
+    <string name="settings_follow_theme_title">Сбросить настройки темы?</string>
+    <string name="settings_follow_theme_current">Как в теме</string>
     <string name="wifi_name_value_allow">Разрешить доступ</string>
-    <string name="settings_live_preview">Главный экран</string>
+    <string name="settings_live_preview">Предпросмотр</string>
     <string name="settings_preview_hint">Настройки сохраняются сразу</string>
 
     <string name="settings_columns">Приложений в ряду</string>
-    <string name="settings_rows">Дополнительные ряды</string>
+    <string name="settings_rows">Ряды под избранным</string>
     <string name="settings_dock">Фон избранного</string>
     <string name="settings_clock">Формат часов</string>
     <string name="settings_animations">Анимации</string>
@@ -191,16 +195,16 @@
     <string name="settings_home">Кнопка «Домой»</string>
     <string name="settings_tv">Настройки ТВ</string>
     <string name="settings_reorder">Порядок приложений</string>
-    <string name="settings_open_on_start">При запуске</string>
+    <string name="settings_open_on_start">При включении ТВ</string>
     <string name="settings_wifi">Имя Wi-Fi</string>
     <string name="settings_advanced_hint">Плитки приподнимаются, а цвета меняются плавно.</string>
-    <string name="settings_home_hint">Выберите, какой экран откроется по нажатию.</string>
+    <string name="settings_home_hint">Выберите, какой экран откроется по кнопке «Домой».</string>
 
     <string name="settings_done">Готово</string>
 
     <string name="perf_label">Производительность</string>
     <string name="perf_title">Скорость главного экрана</string>
-    <string name="perf_warming_up">Идёт замер… открой это через пару секунд на главном экране.</string>
+    <string name="perf_warming_up">Замер ещё идёт. Откройте «Производительность» снова через несколько секунд.</string>
     <string name="perf_fps">Скорость: %1$.0f кадров в секунду</string>
     <string name="perf_frame">Кадр: %1$.1f мс в среднем, %2$d мс в 95%% случаев, %3$d мс худший</string>
     <string name="perf_jank">Долгие кадры: %1$.1f%% времени</string>
@@ -215,13 +219,13 @@
     <string name="look_cinema">Кино</string>
     <string name="look_quiet">Тишина</string>
     <string name="look_everything">Всё под рукой</string>
-    <string name="look_applied">Включён вид «%1$s»</string>
+    <string name="look_applied">Включено оформление «%1$s»</string>
     <string name="looks_clock">Часы · %1$s</string>
     <string name="looks_motion">Анимация · %1$s</string>
     <string name="motion_calm">выкл.</string>
     <string name="motion_smooth">плавная</string>
     <string name="motion_live">с эффектами</string>
-    <string name="looks_fine_tune">Настройки экрана</string>
+    <string name="looks_fine_tune">Настройки главного экрана</string>
     <string name="looks_fine_tune_chip">Тонкая настройка ›</string>
     <string name="looks_tv_chip">Настройки ТВ ›</string>
     <string name="looks_wallpaper_rotation">Обои · автосмена</string>
@@ -235,9 +239,9 @@
     <string name="update_body">Новая версия лаунчера готова к установке.</string>
     <string name="update_now">Обновить</string>
     <string name="update_later">Позже</string>
-    <string name="update_downloading">Скачиваю обновление…</string>
+    <string name="update_downloading">Скачиваем обновление…</string>
     <string name="update_failed_download">Не удалось скачать обновление. Проверьте интернет и попробуйте ещё раз.</string>
-    <string name="update_failed_check">Скачанный файл не прошёл проверку, установка отменена.</string>
+    <string name="update_failed_check">Скачанный файл не прошёл проверку, установка отменена. Попробуйте обновить ещё раз.</string>
     <string name="update_allow_install">Разрешите лаунчеру устанавливать приложения и нажмите «Обновить» ещё раз.</string>
     <string name="settings_update_checks">Проверять обновления</string>
     <string name="settings_update_install">Установить версию %1$s</string>

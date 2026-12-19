@@ -162,7 +162,7 @@ public final class LauncherSettingsActivity extends Activity {
                 setAdvanced(false);
             } else {
                 new AlertDialog.Builder(this)
-                        .setTitle(R.string.advanced_effects)
+                        .setTitle(R.string.advanced_effects_title)
                         .setMessage(R.string.advanced_effects_warning)
                         .setPositiveButton(R.string.enable, (dialog, which) -> setAdvanced(true))
                         .setNegativeButton(android.R.string.cancel, null)
@@ -178,7 +178,7 @@ public final class LauncherSettingsActivity extends Activity {
         findViewById(R.id.followThemeRow).setOnClickListener(v -> {
             if (!hasOnTvChoices()) return;
             new AlertDialog.Builder(this)
-                    .setTitle(R.string.settings_follow_theme_reset)
+                    .setTitle(R.string.settings_follow_theme_title)
                     .setMessage(R.string.reset_prompt)
                     .setPositiveButton(R.string.settings_follow_theme_reset, (dialog, which) -> resetTheme())
                     .setNegativeButton(android.R.string.cancel, null)
@@ -262,7 +262,7 @@ public final class LauncherSettingsActivity extends Activity {
         }
         Collections.sort(apps, (a, b) -> a[0].compareToIgnoreCase(b[0]));
         String[] labels = new String[apps.size() + 1];
-        labels[0] = getString(R.string.off);
+        labels[0] = getString(R.string.open_on_start_none);
         String current = choices.getString(OpenOnStart.KEY, "");
         int checked = 0;
         for (int i = 0; i < apps.size(); i++) {
@@ -284,10 +284,10 @@ public final class LauncherSettingsActivity extends Activity {
                 .show();
     }
 
-    /** The picked app's name, its package when it is gone, or Off. */
+    /** The picked app's name, its package when it is gone, or Don't open. */
     private String openOnStartLabel() {
         String pkg = choices.getString(OpenOnStart.KEY, "");
-        if (pkg.isEmpty()) return getString(R.string.off);
+        if (pkg.isEmpty()) return getString(R.string.open_on_start_none);
         try {
             PackageManager pm = getPackageManager();
             return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
@@ -358,7 +358,7 @@ public final class LauncherSettingsActivity extends Activity {
         openOnStartValue.setText(openOnStartLabel());
         boolean onTvChoices = hasOnTvChoices();
         followThemeValue.setText(onTvChoices
-                ? R.string.settings_follow_theme_reset : R.string.settings_follow_theme_current);
+                ? R.string.settings_follow_theme_own : R.string.settings_follow_theme_current);
         findViewById(R.id.followThemeRow).setFocusable(onTvChoices);
         findViewById(R.id.followThemeRow).setAlpha(onTvChoices ? 1f : 0.6f);
         refreshPreview();

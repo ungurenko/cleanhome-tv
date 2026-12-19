@@ -4,9 +4,9 @@
     <string name="saver_orbit">Орбита</string>
     <string name="saver_north">Тёплый север</string>
     <string name="saver_original">%1$sОбычные часы</string>
-    <string name="saver_preview">Смотреть</string>
-    <string name="saver_idle_off">На главном · выкл.</string>
-    <string name="saver_idle">Через %1$d мин</string>
+    <string name="saver_preview">Смотреть заставку</string>
+    <string name="saver_idle_off">Заставка: выкл.</string>
+    <string name="saver_idle">Заставка: через %1$d мин</string>
     <string name="saver_info">Заставка включается при бездействии на главном экране. Любая кнопка вернёт вас назад.</string>
     <string name="saver_weather">Погода · %1$s</string>
     <string name="weather_off">выкл.</string>
@@ -15,7 +15,7 @@
     <string name="weather_here">Моя локация</string>
     <string name="weather_search">Найти</string>
     <string name="weather_enter">Название города</string>
-    <string name="weather_remove">Отключить и забыть место</string>
+    <string name="weather_remove">Отключить погоду и удалить город</string>
     <string name="weather_notice">Для поиска отправим название города в Open-Meteo, для погоды — округлённые координаты. Геолокацию запросим один раз.</string>
     <string name="weather_provider">Данные Open-Meteo · Обновляем раз в 30 минут</string>
     <string name="weather_searching">Ищем города…</string>
